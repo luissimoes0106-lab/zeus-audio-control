@@ -1,6 +1,6 @@
 # ZEUS Audio Control Beta 0.8
 
-A Beta 0.8 mantém o aplicativo WPF, as rotas WASAPI e os motores de equalização e voz. O Dashboard inclui os endpoints selecionados, histórico de picos em tempo real, sessões de reprodução, curva de EQ, CPU e memória do processo e informações de bateria de um dispositivo BLE pareado. Os indicadores de pico mostram amostras periódicas do nível reportado pelo Windows.
+A Beta 0.8 mantém o aplicativo WPF, as rotas WASAPI e os motores de equalização e voz. O Dashboard inclui os endpoints selecionados, formas de onda das rotas ativas e histórico de picos dos endpoints, sessões de reprodução, curva de EQ, CPU e memória do processo e informações de bateria de um dispositivo BLE pareado. Os indicadores de pico mostram amostras periódicas do nível reportado pelo Windows.
 
 ## Operação
 
@@ -21,7 +21,7 @@ A pasta de configurações continua em `%LOCALAPPDATA%\ZeusAudioControl\Beta07`.
 
 ## Atualização e rollback
 
-1. Encerre o ZEUS pela bandeja e copie a pasta de dados `Beta07` para um local de backup.
+1. Use **Configurações → Criar backup** para guardar as configurações e a biblioteca de perfis com SHA-256. **Preparar restauração** verifica o backup e extrai os dados para uma pasta separada. Encerre o ZEUS pela bandeja antes de substituir os dados usados pelo aplicativo.
 2. Baixe o pacote do job **Windows build**. Compare o SHA-256 do instalador com `SHA256SUMS.txt` antes de executar. O local de instalação permanece o mesmo.
 3. Abra a Beta 0.8 e confira a saída, o microfone e os perfis. Ative as rotas necessárias depois de conferir os endpoints.
 4. Para voltar à Beta 0.7.3, feche o ZEUS pela bandeja e execute o instalador do [build de referência](https://github.com/luissimoes0106-lab/zeus-audio-control/actions/runs/45722452043). Se precisar voltar também aos dados anteriores, copie primeiro os dados atuais para outro local e restaure o backup de `Beta07` com o aplicativo fechado.

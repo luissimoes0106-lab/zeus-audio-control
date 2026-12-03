@@ -229,42 +229,48 @@ public partial class MainWindow
 
     private void BuildVoicePage()
     {
-        SmartVoicePanel.Children.Add(new TextBlock
+        var scope = new TextBlock
         {
             Text = L("Aplicativos que selecionam a mesma entrada virtual compartilham o processamento. A associação de maior prioridade entre os executáveis em execução controla a rota de microfone já iniciada.",
                 "Apps using the same virtual input share processing. The highest-priority running association controls the microphone route you have already started."),
             TextWrapping = TextWrapping.Wrap
-        });
-        var names = new ComboBox();
-        names.ItemsSource = _voicePresets.Select(p => p.Name).ToArray();
-        names.SelectedIndex = 0;
-        var presetGroup = new WrapPanel();
-        var usePreset = new Button { Content = L("Aplicar preset", "Apply preset") };
-        SmartVoicePanel.Children.Add(presetGroup);
-        for (var index = 0; index < _voicePresets.Length; index++)
-        {
-            var presetIndex = index;
-            var preset = PageAction(presetGroup, _voicePresets[index].Name.Split('—')[0].Trim(), (_, _) =>
-            {
-                names.SelectedIndex = presetIndex;
-                usePreset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            });
-            preset.Style = (Style)FindResource("SecondaryButton");
-        }
-        SmartVoicePanel.Children.Add(names);
-        var actions = new WrapPanel();
-        SmartVoicePanel.Children.Add(actions);
-        actions.Children.Add(usePreset);
-        usePreset.Click += (_, _) =>
-        {
-            if (names.SelectedIndex < 0) return;
-            var key = _voicePresets[names.SelectedIndex].Id;
-            ApplyStudio(VoiceRules.Preset(key, CurrentStudio()));
-            _voiceProfile = key;
-            RefreshVoiceRoutes();
-            UpdateDashboard();
-            PersistIfChanged();
         };
+        var selectedPreset = _voicePresets.FirstOrDefault(preset => preset.Id == _voiceProfile).Id ?? "custom";
+        var presetButtons = new Dictionary<string, Button>();
+        var presetGroup = new StackPanel();
+        var workspace = new Grid();
+        workspace.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(168) });
+        workspace.ColumnDefinitions.Add(new ColumnDefinition());
+        var controls = new StackPanel();
+        Grid.SetColumn(controls, 1);
+        workspace.Children.Add(new Border { Style = (Style)FindResource("Card"), Child = presetGroup, Margin = new Thickness(0, 0, 8, 10), Padding = new Thickness(10), VerticalAlignment = VerticalAlignment.Top });
+        workspace.Children.Add(controls);
+        SmartVoicePanel.Children.Add(workspace);
+        presetGroup.Children.Add(new TextBlock { Text = L("Presets de voz", "Voice presets"), FontWeight = FontWeights.SemiBold });
+        void UpdatePresetStyles()
+        {
+            foreach (var (key, card) in presetButtons)
+                card.Style = (Style)FindResource(key == selectedPreset ? typeof(Button) : "SecondaryButton");
+        }
+        foreach (var (label, key) in _voicePresets)
+        {
+            var preset = PageAction(presetGroup, label.Split('—')[0].Trim(), (_, _) =>
+            {
+                selectedPreset = key;
+                ApplyStudio(VoiceRules.Preset(key, CurrentStudio()));
+                _voiceProfile = key;
+                RefreshVoiceRoutes();
+                UpdateDashboard();
+                PersistIfChanged();
+                UpdatePresetStyles();
+            });
+            preset.HorizontalAlignment = HorizontalAlignment.Stretch;
+            preset.HorizontalContentAlignment = HorizontalAlignment.Left;
+            presetButtons.Add(key, preset);
+        }
+        UpdatePresetStyles();
+        var actions = new WrapPanel();
+        controls.Children.Add(actions);
         PageAction(actions, L("Editar controles de voz", "Edit voice controls"), (_, _) => Navigate("Microfone"));
         PageAction(actions, L("Calibração avançada", "Advanced calibration"), Calibration_Click);
         var visual = new StackPanel();
@@ -280,7 +286,7 @@ public partial class MainWindow
         visual.Children.Add(new TextBlock { Text = L("Saída da rota", "Route output"), Margin = new Thickness(0, 5, 0, 0) });
         visual.Children.Add(_smartOutputLevel);
         visual.Children.Add(_smartHistory);
-        SmartVoicePanel.Children.Add(new Border { Style = (Style)FindResource("Card"), Child = visual });
+        controls.Children.Add(new Border { Style = (Style)FindResource("Card"), Child = visual });
 
         var tuning = new StackPanel();
         BindVoiceSlider(tuning, NoiseReduction, L("Supressão adaptativa de ruído", "Adaptive noise suppression"), "{0:0}%");
@@ -304,7 +310,8 @@ public partial class MainWindow
             PersistIfChanged();
         });
         tuning.Children.Add(comparison);
-        SmartVoicePanel.Children.Add(new Border { Style = (Style)FindResource("Card"), Child = tuning });
+        controls.Children.Add(new Border { Style = (Style)FindResource("Card"), Child = tuning });
+        SmartVoicePanel.Children.Add(scope);
         var consent = new CheckBox
         {
             IsChecked = _intelligence.VoiceAutomation, Content = L("Autorizo detectar os executáveis associados quando a rota de voz estiver ativa.",
@@ -326,13 +333,13 @@ public partial class MainWindow
             $"{Path.GetFileName(item.Executable)} · {item.Preset} · {item.Priority}").ToArray();
         PageAction(editor, L("Associar executável", "Associate executable"), (_, _) =>
         {
-            if (names.SelectedIndex < 0 || !int.TryParse(priority.Text, out var rank) || rank is < -100 or > 100) return;
+            if (!int.TryParse(priority.Text, out var rank) || rank is < -100 or > 100) return;
             var file = new OpenFileDialog { Filter = "Windows executable|*.exe" };
             if (file.ShowDialog(this) != true) return;
             var executable = Path.GetFullPath(file.FileName);
             var existing = _intelligence.VoiceAssociations.FindIndex(rule => string.Equals(rule.Executable, executable, StringComparison.OrdinalIgnoreCase));
             if (existing < 0 && _intelligence.VoiceAssociations.Count >= 30) return;
-            var rule = new VoiceAssociation(executable, _voicePresets[names.SelectedIndex].Id, rank);
+            var rule = new VoiceAssociation(executable, selectedPreset, rank);
             if (existing < 0) _intelligence.VoiceAssociations.Add(rule);
             else _intelligence.VoiceAssociations[existing] = rule;
             ResetVoiceAssociations();

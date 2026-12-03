@@ -45,6 +45,10 @@ public partial class MainWindow
             {
                 Navigate(page);
                 UpdateLayout();
+                PremiumShell.Measure(size);
+                PremiumShell.Arrange(new Rect(size));
+                if (Math.Abs(PremiumShell.ActualWidth - size.Width) > 1 || Math.Abs(PremiumShell.ActualHeight - size.Height) > 1)
+                    throw new InvalidOperationException($"WPF did not arrange the requested viewport {size}.");
                 if (!panel.IsVisible || panel.ActualWidth <= 0 || panel.ActualWidth > MainScroll.ViewportWidth)
                     throw new InvalidOperationException($"Layout of {page} is outside the viewport at {size}.");
                 if (size.Width >= 1366 && (id == "dashboard" || size.Width == 1920))

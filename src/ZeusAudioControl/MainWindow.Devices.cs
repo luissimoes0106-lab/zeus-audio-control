@@ -27,7 +27,7 @@ public partial class MainWindow
             return L("Bateria indisponível · selecione um dispositivo BLE.", "Battery unavailable · select a BLE device.");
         using var device = await BluetoothLEDevice.FromIdAsync(_intelligence.BatteryId).AsTask(token);
         if (device is null) return L("Dispositivo Bluetooth indisponível.", "Bluetooth device unavailable.");
-        var services = await device.GetGattServicesForUuidAsync(GattServiceUuids.Battery, BluetoothCacheMode.Cached).AsTask();
+        var services = await device.GetGattServicesForUuidAsync(GattServiceUuids.Battery, BluetoothCacheMode.Cached).AsTask(token);
         try
         {
             if (services.Status == GattCommunicationStatus.Success)
@@ -35,12 +35,12 @@ public partial class MainWindow
                 foreach (var service in services.Services)
                 {
                     token.ThrowIfCancellationRequested();
-                    var characteristics = await service.GetCharacteristicsForUuidAsync(GattCharacteristicUuids.BatteryLevel, BluetoothCacheMode.Cached).AsTask();
+                    var characteristics = await service.GetCharacteristicsForUuidAsync(GattCharacteristicUuids.BatteryLevel, BluetoothCacheMode.Cached).AsTask(token);
                     if (characteristics.Status != GattCommunicationStatus.Success) continue;
                     foreach (var characteristic in characteristics.Characteristics)
                     {
                         token.ThrowIfCancellationRequested();
-                        var result = await characteristic.ReadValueAsync(BluetoothCacheMode.Uncached).AsTask();
+                        var result = await characteristic.ReadValueAsync(BluetoothCacheMode.Uncached).AsTask(token);
                         if (result.Status != GattCommunicationStatus.Success || result.Value.Length != 1) continue;
                         using var reader = DataReader.FromBuffer(result.Value);
                         if (IntelligenceRules.BatteryPercent(reader.ReadByte()) is { } percent)
@@ -48,6 +48,8 @@ public partial class MainWindow
                     }
                 }
             }
+            if (services.Status == GattCommunicationStatus.Success && services.Services.Count == 0)
+                return L($"{device.Name} · serviço de bateria BLE incompatível.", $"{device.Name} · incompatible BLE battery service.");
             return L($"{device.Name} · bateria indisponível no hardware.", $"{device.Name} · hardware battery unavailable.");
         }
         finally { foreach (var service in services.Services) service.Dispose(); }
@@ -57,7 +59,9 @@ public partial class MainWindow
     {
         try
         {
-            var reading = await BatteryStatus(token);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(12));
+            var reading = await BatteryStatus(timeout.Token);
             if (!token.IsCancellationRequested) status.Text = reading;
         }
         catch (Exception error) when (error is not OutOfMemoryException)

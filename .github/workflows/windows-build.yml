@@ -109,7 +109,7 @@ jobs:
             throw "The pinned Beta 0.7.3 baseline did not install"
           }
           Copy-Item $app ./previous/ZeusAudioControl.exe
-          $env:ZEUS_UI_SMOKE_PROFILE = Join-Path $env:RUNNER_TEMP 'zeus-ui-smoke-profile'
+          $env:ZEUS_UI_SMOKE_PROFILE = Join-Path $env:LOCALAPPDATA 'ZeusAudioControl\Beta07'
           $oldProfile = Join-Path $env:ZEUS_UI_SMOKE_PROFILE 'Profiles/Compatibilidade.json'
           New-Item -ItemType Directory -Force (Split-Path $oldProfile) | Out-Null
           '{"Gain":4,"Enabled":true,"HighPass":true,"Gate":true,"Threshold":-46,"Compressor":true,"Presence":2,"Noise":18}' | Set-Content $oldProfile -Encoding utf8

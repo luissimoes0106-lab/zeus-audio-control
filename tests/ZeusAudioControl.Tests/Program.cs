@@ -134,10 +134,37 @@ var tests = new (string, Action)[]
             try { UpdateFiles.Recover(backup, rejected, default).GetAwaiter().GetResult(); }
             catch (InvalidDataException)
             {
-                Check(!Directory.Exists(rejected) && !Directory.Exists(rejected + ".partial"));
+                Check(!Directory.Exists(rejected) && !Directory.EnumerateDirectories(root, "Rejected.*.partial").Any());
                 return;
             }
             throw new Exception("Tampered backup accepted.");
+        }
+        finally { Directory.Delete(root, true); }
+    }),
+    ("Offline settings backup preserves legacy library profiles and rejects tampering", () =>
+    {
+        var root = Directory.CreateTempSubdirectory("zeus-settings-").FullName;
+        try
+        {
+            var profiles = Directory.CreateDirectory(Path.Combine(root, "Profiles")).FullName;
+            var profile = Path.Combine(profiles, "Voz Antiga.json");
+            var studio = new StudioProfile(4, true, true, true, -46, true, 2, 18);
+            ProfileFile.Write(profile, studio);
+            var backup = Path.Combine(root, "Backup");
+            var restored = Path.Combine(root, "Restored");
+            UpdateFiles.Backup(null, root, backup, default).GetAwaiter().GetResult();
+            UpdateFiles.Recover(backup, restored, default, includeExecutable: false).GetAwaiter().GetResult();
+            Check(!File.Exists(Path.Combine(restored, "ZeusAudioControl.exe")));
+            Check(ExportedProfile.Load(Path.Combine(restored, "Profiles", "Voz Antiga.json")).Voice == studio);
+            File.WriteAllText(Path.Combine(backup, "Profiles", "Voz Antiga.json"), "{}");
+            var rejected = Path.Combine(root, "Rejected");
+            try { UpdateFiles.Recover(backup, rejected, default, includeExecutable: false).GetAwaiter().GetResult(); }
+            catch (InvalidDataException)
+            {
+                Check(!Directory.Exists(rejected) && !Directory.EnumerateDirectories(root, "Rejected.*.partial").Any());
+                return;
+            }
+            throw new Exception("Tampered library profile accepted.");
         }
         finally { Directory.Delete(root, true); }
     }),

@@ -72,6 +72,16 @@ public partial class MainWindow
     private static readonly Dictionary<string, string> Messages = new()
     {
         ["Visão geral"] = "Overview",
+        ["PRINCIPAL"] = "MAIN",
+        ["ÁUDIO"] = "AUDIO",
+        ["PERSONALIZAÇÃO"] = "PERSONALIZATION",
+        ["SISTEMA"] = "SYSTEM",
+        ["Equalizador"] = "Equalizer",
+        ["Dispositivos"] = "Devices",
+        ["Rotas virtuais"] = "Virtual routes",
+        ["Atualizações"] = "Updates",
+        ["Ajuda e suporte"] = "Help and support",
+        ["Sobre o ZEUS"] = "About ZEUS",
         ["Rotas"] = "Routes",
         ["Meus Perfis"] = "My Profiles",
         ["Áudio"] = "Audio",

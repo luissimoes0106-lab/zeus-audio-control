@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.IO;
+using Microsoft.Win32;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -10,6 +13,7 @@ namespace ZeusAudioControl;
 public partial class MainWindow
 {
     private bool _dashboardRefreshBusy;
+    private MMDevice? _formattedOutput, _formattedInput;
     private readonly CancellationTokenSource _premiumLifetime = new();
 
     private void ToggleNavigation_Click(object sender, RoutedEventArgs e)
@@ -38,8 +42,14 @@ public partial class MainWindow
         GuideSummary.Text = L("Primeira configuração · confira seus dispositivos e rotas.", "First setup · check your devices and routes.");
         OpenGuide.Content = L("Abrir guia", "Open guide");
         DismissGuide.Content = L("Dispensar", "Dismiss");
+        foreach (var group in NavigationItems.Children.OfType<TextBlock>())
+            group.Text = T(group.Uid);
         foreach (var button in NavigationItems.Children.OfType<Button>())
         {
+            var label = T(button.Uid);
+            button.ToolTip = label;
+            AutomationProperties.SetName(button, label);
+            if (button.Content is StackPanel content && content.Children[1] is TextBlock title) title.Text = label;
             if (Equals(button.Tag, _page))
             {
                 button.SetResourceReference(BackgroundProperty, "ActiveSurface");
@@ -57,6 +67,7 @@ public partial class MainWindow
     {
         PaintEqCurve();
         DashboardMixer.Children.Add(BuildMixerPanel(compact: true));
+        AddSettingsBackups();
         FirstRunGuide.Visibility = !_intelligence.SetupGuideDismissed && Environment.GetEnvironmentVariable("ZEUS_UI_SMOKE_PROFILE") is null
             ? Visibility.Visible : Visibility.Collapsed;
 
@@ -116,6 +127,53 @@ public partial class MainWindow
         Loaded += async (_, _) => await RefreshDashboardBattery();
     }
 
+    private void AddSettingsBackups()
+    {
+        var data = Path.GetDirectoryName(_settingsPath)!;
+        var group = new StackPanel();
+        group.Children.Add(new TextBlock { Text = L("Backup local dos dados do ZEUS", "Local backup of ZEUS data"), FontWeight = FontWeights.SemiBold });
+        var actions = new WrapPanel();
+        var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        group.Children.Add(actions);
+        group.Children.Add(status);
+        SettingsPanel.Children.Add(new Border { Style = (Style)FindResource("Card"), Child = group });
+
+        PageAction(actions, L("Criar backup", "Create backup"), async (_, _) =>
+        {
+            var folder = new OpenFolderDialog { Title = L("Escolha onde salvar o backup", "Choose where to save the backup") };
+            if (folder.ShowDialog(this) != true) return;
+            var destination = Path.Combine(folder.FolderName, "ZEUS-Backup-" + Guid.NewGuid().ToString("N"));
+            actions.IsEnabled = false;
+            try
+            {
+                PersistIfChanged();
+                if (_intelligenceDirty) SaveIntelligence();
+                await UpdateFiles.Backup(null, data, destination, _premiumLifetime.Token);
+                status.Text = L($"Backup criado em {destination}", $"Backup created in {destination}");
+                Process.Start(new ProcessStartInfo(destination) { UseShellExecute = true });
+            }
+            catch (Exception error) when (error is not OutOfMemoryException) { if (!_closing) status.Text = error.Message; }
+            finally { actions.IsEnabled = true; }
+        });
+
+        PageAction(actions, L("Preparar restauração", "Prepare restore"), async (_, _) =>
+        {
+            var folder = new OpenFolderDialog { Title = L("Selecione a pasta de backup", "Select the backup folder") };
+            if (folder.ShowDialog(this) != true) return;
+            var destination = Path.Combine(data, "Recovered-" + Guid.NewGuid().ToString("N"));
+            actions.IsEnabled = false;
+            try
+            {
+                await UpdateFiles.Recover(folder.FolderName, destination, _premiumLifetime.Token, includeExecutable: false);
+                status.Text = L($"Cópia verificada em {destination}. Feche o ZEUS pela bandeja antes de copiar os arquivos para {data}.",
+                    $"Verified copy in {destination}. Exit ZEUS from the tray before copying the files into {data}.");
+                Process.Start(new ProcessStartInfo(destination) { UseShellExecute = true });
+            }
+            catch (Exception error) when (error is not OutOfMemoryException) { if (!_closing) status.Text = error.Message; }
+            finally { actions.IsEnabled = true; }
+        });
+    }
+
     private void AddSelector(Panel panel, ComboBox source, string title, RoutedEventHandler details)
     {
         var group = new StackPanel();
@@ -170,8 +228,16 @@ public partial class MainWindow
     private void RefreshPremiumDashboard()
     {
         if (!OverviewPanel.IsVisible || WindowState == WindowState.Minimized) return;
-        DashboardOutputFormat.Text = EndpointFormat(_output);
-        DashboardInputFormat.Text = EndpointFormat(_input);
+        if (!ReferenceEquals(_formattedOutput, _output) || DashboardOutputFormat.Text.Length == 0)
+        {
+            DashboardOutputFormat.Text = EndpointFormat(_output);
+            _formattedOutput = _output;
+        }
+        if (!ReferenceEquals(_formattedInput, _input) || DashboardInputFormat.Text.Length == 0)
+        {
+            DashboardInputFormat.Text = EndpointFormat(_input);
+            _formattedInput = _input;
+        }
         DashboardVolume.IsEnabled = _output is not null;
         DashboardMicrophone.IsEnabled = _input is not null;
         if (_ticks % 420 == 0) _ = RefreshDashboardBattery();
@@ -182,7 +248,8 @@ public partial class MainWindow
         if (device is null) return L("Dispositivo desconectado", "Device disconnected");
         try
         {
-            var format = device.AudioClient.MixFormat;
+            using var audio = device.AudioClient;
+            var format = audio.MixFormat;
             return $"{format.SampleRate:N0} Hz · {format.BitsPerSample} bits · {format.Channels} ch";
         }
         catch (System.Runtime.InteropServices.COMException) { return L("Formato indisponível", "Format unavailable"); }

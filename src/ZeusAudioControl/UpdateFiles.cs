@@ -45,36 +45,75 @@ internal static class UpdateFiles
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }
 
-    public static async Task Backup(string executable, string settingsPath, string destination, CancellationToken token)
+    private const string ExecutableName = "ZeusAudioControl.exe";
+    private const string ProfilePrefix = "Profiles/";
+    private const long MaximumSettingsFile = 65536;
+
+    private static bool IsProfileEntry(string name)
     {
-        Directory.CreateDirectory(destination);
-        foreach (var name in Settings.Prepend("ZeusAudioControl.exe"))
-        {
-            var source = name == "ZeusAudioControl.exe" ? executable : Path.Combine(settingsPath, name);
-            if (!File.Exists(source)) continue;
-            await using var data = File.OpenRead(source);
-            var hash = Convert.ToHexString(await SHA256.HashDataAsync(data, token));
-            data.Position = 0;
-            await CopyVerified(data, Path.Combine(destination, name), hash, MaximumPackage, token);
-            await File.AppendAllTextAsync(Path.Combine(destination, "SHA256SUMS.txt"), $"{hash}  {name}\n", token);
-        }
+        if (!name.StartsWith(ProfilePrefix, StringComparison.Ordinal)) return false;
+        var file = name[ProfilePrefix.Length..];
+        return file.Length is > 5 and <= 75 && file.EndsWith(".json", StringComparison.OrdinalIgnoreCase) &&
+            file.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && !file.Contains('/') && !file.Contains('\\') && !file.Contains(':');
     }
 
-    public static async Task Recover(string backup, string destination, CancellationToken token)
+    private static long FileLimit(string name) => name == ExecutableName ? MaximumPackage : MaximumSettingsFile;
+
+    public static async Task Backup(string? executable, string settingsPath, string destination, CancellationToken token)
     {
-        var manifest = await File.ReadAllTextAsync(Path.Combine(backup, "SHA256SUMS.txt"), token);
-        var staging = destination + ".partial";
+        var profilesPath = Path.Combine(settingsPath, "Profiles");
+        var profiles = Directory.Exists(profilesPath)
+            ? Directory.EnumerateFiles(profilesPath, "*.json").Select(file => ProfilePrefix + Path.GetFileName(file)).Where(IsProfileEntry)
+            : [];
+        var settings = Settings.Concat(profiles);
+        var files = executable is null ? settings : settings.Prepend(ExecutableName);
+        var staging = destination + "." + Guid.NewGuid().ToString("N") + ".partial";
         Directory.CreateDirectory(staging);
         try
         {
-            foreach (var name in Settings.Prepend("ZeusAudioControl.exe"))
+            var manifest = new List<string>();
+            foreach (var name in files)
+            {
+                var source = name == ExecutableName ? executable! : Path.Combine(settingsPath, name);
+                if (!File.Exists(source)) continue;
+                await using var data = File.OpenRead(source);
+                if (data.Length > FileLimit(name)) throw new InvalidDataException("Backup file exceeds the size limit.");
+                var hash = Convert.ToHexString(await SHA256.HashDataAsync(data, token));
+                data.Position = 0;
+                var target = Path.Combine(staging, name);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                await CopyVerified(data, target, hash, FileLimit(name), token);
+                manifest.Add($"{hash}  {name}");
+            }
+            if (manifest.Count == 0) throw new InvalidDataException("No ZEUS settings were available to back up.");
+            await File.WriteAllLinesAsync(Path.Combine(staging, "SHA256SUMS.txt"), manifest, token);
+            Directory.Move(staging, destination);
+        }
+        finally { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
+    }
+
+    public static async Task Recover(string backup, string destination, CancellationToken token, bool includeExecutable = true)
+    {
+        var manifestPath = Path.Combine(backup, "SHA256SUMS.txt");
+        if (new FileInfo(manifestPath).Length > 1024 * 1024)
+            throw new InvalidDataException("The backup manifest is too large.");
+        var manifest = await File.ReadAllTextAsync(manifestPath, token);
+        var listed = manifest.Split('\n').Select(line => line.TrimEnd('\r').Split(' ', 2))
+            .Where(fields => fields.Length == 2).Select(fields => fields[1].TrimStart(' ', '*')).ToArray();
+        var settings = Settings.Where(listed.Contains).Concat(listed.Where(IsProfileEntry));
+        var files = (includeExecutable ? settings.Prepend(ExecutableName) : settings).ToArray();
+        if (files.Length == 0) throw new InvalidDataException("The backup contains no ZEUS settings.");
+        var staging = destination + "." + Guid.NewGuid().ToString("N") + ".partial";
+        Directory.CreateDirectory(staging);
+        try
+        {
+            foreach (var name in files)
             {
                 var file = Path.Combine(backup, name);
-                if (name != "ZeusAudioControl.exe" && !File.Exists(file) &&
-                    !manifest.Split('\n').Any(line => line.TrimEnd('\r').EndsWith("  " + name, StringComparison.Ordinal)))
-                    continue;
+                var target = Path.Combine(staging, name);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 await using var data = File.OpenRead(file);
-                await CopyVerified(data, Path.Combine(staging, name), HashFor(manifest, name), MaximumPackage, token);
+                await CopyVerified(data, target, HashFor(manifest, name), FileLimit(name), token);
             }
             Directory.Move(staging, destination);
         }

@@ -310,8 +310,8 @@ public partial class MainWindow : Window
                 var peak = meterVisible ? _input?.AudioMeterInformation.MasterPeakValue ?? 0 : 0;
                 if (foreground && _page == "Visão geral")
                 {
-                    DashboardMicrophoneHistory.Push(peak);
-                    DashboardOutputHistory.Push(_output?.AudioMeterInformation.MasterPeakValue ?? 0);
+                    if (DashboardMicrophoneHistory.IsVisible) DashboardMicrophoneHistory.Push(peak);
+                    if (DashboardOutputHistory.IsVisible) DashboardOutputHistory.Push(_output?.AudioMeterInformation.MasterPeakValue ?? 0);
                 }
                 var db = 20 * Math.Log10(Math.Max(0.000001, peak));
                 MicMeter.Value = Math.Clamp((db + 60) / 60 * 100, 0, 100);

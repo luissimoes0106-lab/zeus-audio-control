@@ -284,7 +284,10 @@ public partial class MainWindow
                 : L("Ganho e limitador · Studio desligado", "Gain and limiter · Studio off");
         }
         var activeCount = _routes.Values.Count(route => route.Running);
-        var scope = activeCount == 0 ? L("Processamento local", "Local processing")
+        var scope = activeCount == 0
+            ? _eqPlayer is not null || _testPlayer is not null
+                ? L("Processamento de teste local", "Local test processing")
+                : L("Rotas inativas · efeitos configurados", "Routes idle · configured effects")
             : L($"Rotas ativas: {activeCount}", $"Active routes: {activeCount}");
         if (voice is { Running: true })
         {
@@ -304,8 +307,15 @@ public partial class MainWindow
         var visible = _page == "Rotas" && foreground;
         var smart = _page == "Smart Voice" && foreground;
         var equalizer = _page == "Áudio" && foreground;
+        var dashboard = _page == "Visão geral" && foreground;
         foreach (var active in _routes.Values)
-            active.Audio.SetTelemetry(visible && active == selected || smart && active.Endpoints.Kind == RouteKind.Microphone || equalizer && active.Endpoints.Kind == RouteKind.Playback);
+            active.Audio.SetTelemetry(visible && active == selected || smart && active.Endpoints.Kind == RouteKind.Microphone || equalizer && active.Endpoints.Kind == RouteKind.Playback ||
+                dashboard && active.Endpoints.Kind is RouteKind.Playback or RouteKind.Microphone);
+        if (dashboard)
+        {
+            DrawDashboardWave(RouteKind.Playback, DashboardOutputSamples, DashboardOutputWave, DashboardOutputHistory, processed: true);
+            DrawDashboardWave(RouteKind.Microphone, DashboardMicrophoneSamples, DashboardMicrophoneWave, DashboardMicrophoneHistory, processed: false);
+        }
         if (smart) PollSmartVoiceMeters();
         if (equalizer)
         {
@@ -336,6 +346,24 @@ public partial class MainWindow
         DryWave.Points = WavePoints(_drySamples, RouteWave.ActualWidth, RouteWave.ActualHeight);
         WetWave.Points = WavePoints(_wetSamples, RouteWave.ActualWidth, RouteWave.ActualHeight);
         SpectrumLine.Points = SpectrumPoints(SpectrumCanvas.ActualWidth, SpectrumCanvas.ActualHeight);
+    }
+
+    private void DrawDashboardWave(RouteKind kind, Canvas canvas, Polyline wave, SignalHistory history, bool processed)
+    {
+        var route = _routes.GetValueOrDefault(kind);
+        var tap = route is { Running: true }
+            ? processed ? Volatile.Read(ref route.Audio.After) : Volatile.Read(ref route.Audio.Before)
+            : null;
+        if (tap is null)
+        {
+            canvas.Visibility = Visibility.Hidden;
+            history.Visibility = Visibility.Visible;
+            return;
+        }
+        canvas.Visibility = Visibility.Visible;
+        history.Visibility = Visibility.Hidden;
+        tap.ReadSnapshot(_wetSamples);
+        wave.Points = WavePoints(_wetSamples, canvas.ActualWidth, canvas.ActualHeight);
     }
 
     private PointCollection SpectrumPoints(double width, double height)

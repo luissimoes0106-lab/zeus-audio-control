@@ -15,46 +15,46 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel x:Name="NavigationItems">
             <Image Name="OfficialLogo" Source="ZEUS-Logo.png" Stretch="Uniform" Width="132" Height="120" HorizontalAlignment="Center" Margin="0,0,0,10" AutomationProperties.Name="ZEUS Audio Control"/>
-            <TextBlock Style="{StaticResource NavGroup}" Text="PRINCIPAL"/><Button Style="{StaticResource Nav}" Click="Overview_Click" Tag="Visão geral" ToolTip="Dashboard" AutomationProperties.Name="Dashboard">
+            <TextBlock Style="{StaticResource NavGroup}" Text="PRINCIPAL" Uid="PRINCIPAL"/><Button Style="{StaticResource Nav}" Click="Overview_Click" Tag="Visão geral" ToolTip="Dashboard" Uid="Dashboard" AutomationProperties.Name="Dashboard">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE80F;"/><TextBlock Style="{StaticResource NavLabel}" Text="Dashboard"/></StackPanel>
 </Button>
-<Button Style="{StaticResource Nav}" Click="DevicesPage_Click" Tag="Dispositivos" ToolTip="Dispositivos" AutomationProperties.Name="Dispositivos">
+<Button Style="{StaticResource Nav}" Click="DevicesPage_Click" Tag="Dispositivos" ToolTip="Dispositivos" Uid="Dispositivos" AutomationProperties.Name="Dispositivos">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE772;"/><TextBlock Style="{StaticResource NavLabel}" Text="Dispositivos"/></StackPanel>
 </Button>
-<Button Style="{StaticResource Nav}" Click="MixerPage_Click" Tag="Audio Mixer" ToolTip="Audio Mixer" AutomationProperties.Name="Audio Mixer">
+<Button Style="{StaticResource Nav}" Click="MixerPage_Click" Tag="Audio Mixer" ToolTip="Audio Mixer" Uid="Audio Mixer" AutomationProperties.Name="Audio Mixer">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9E9;"/><TextBlock Style="{StaticResource NavLabel}" Text="Audio Mixer"/></StackPanel>
 </Button>
-<TextBlock Style="{StaticResource NavGroup}" Text="ÁUDIO"/><Button Style="{StaticResource Nav}" Click="Audio_Click" Tag="Áudio" ToolTip="Equalizador" AutomationProperties.Name="Equalizador">
+<TextBlock Style="{StaticResource NavGroup}" Text="ÁUDIO" Uid="ÁUDIO"/><Button Style="{StaticResource Nav}" Click="Audio_Click" Tag="Áudio" ToolTip="Equalizador" Uid="Equalizador" AutomationProperties.Name="Equalizador">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9E9;"/><TextBlock Style="{StaticResource NavLabel}" Text="Equalizador"/></StackPanel>
 </Button>
-<Button Style="{StaticResource Nav}" Click="SmartVoice_Click" Tag="Smart Voice" ToolTip="Smart Voice" AutomationProperties.Name="Smart Voice">
+<Button Style="{StaticResource Nav}" Click="SmartVoice_Click" Tag="Smart Voice" ToolTip="Smart Voice" Uid="Smart Voice" AutomationProperties.Name="Smart Voice">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE720;"/><TextBlock Style="{StaticResource NavLabel}" Text="Smart Voice"/></StackPanel>
 </Button>
-<Button Style="{StaticResource Nav}" Click="Microphone_Click" Tag="Microfone" ToolTip="Microfone" AutomationProperties.Name="Microfone">
+<Button Style="{StaticResource Nav}" Click="Microphone_Click" Tag="Microfone" ToolTip="Microfone" Uid="Microfone" AutomationProperties.Name="Microfone">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE720;"/><TextBlock Style="{StaticResource NavLabel}" Text="Microfone"/></StackPanel>
 </Button>
 <Button Style="{StaticResource Nav}" Click="Gaming_Click" Tag="" ToolTip="Gaming Mode" AutomationProperties.Name="Gaming Mode">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE7FC;"/><TextBlock Style="{StaticResource NavLabel}" Text="Gaming Mode"/></StackPanel>
 </Button>
-<Button Style="{StaticResource Nav}" Click="Routes_Click" Tag="Rotas" ToolTip="Rotas virtuais" AutomationProperties.Name="Rotas virtuais">
+<Button Style="{StaticResource Nav}" Click="Routes_Click" Tag="Rotas" ToolTip="Rotas virtuais" Uid="Rotas virtuais" AutomationProperties.Name="Rotas virtuais">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE8B4;"/><TextBlock Style="{StaticResource NavLabel}" Text="Rotas virtuais"/></StackPanel>
 </Button>
-<TextBlock Style="{StaticResource NavGroup}" Text="PERSONALIZAÇÃO"/><Button Style="{StaticResource Nav}" Click="ProfilesPage_Click" Tag="Meus Perfis" ToolTip="Meus Perfis" AutomationProperties.Name="Meus Perfis">
+<TextBlock Style="{StaticResource NavGroup}" Text="PERSONALIZAÇÃO" Uid="PERSONALIZAÇÃO"/><Button Style="{StaticResource Nav}" Click="ProfilesPage_Click" Tag="Meus Perfis" ToolTip="Meus Perfis" Uid="Meus Perfis" AutomationProperties.Name="Meus Perfis">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE81E;"/><TextBlock Style="{StaticResource NavLabel}" Text="Meus Perfis"/></StackPanel>
 </Button>
-<Button Style="{StaticResource Nav}" Click="BatteryPage_Click" Tag="Battery Monitor" ToolTip="Battery Monitor" AutomationProperties.Name="Battery Monitor">
+<Button Style="{StaticResource Nav}" Click="BatteryPage_Click" Tag="Battery Monitor" ToolTip="Battery Monitor" Uid="Battery Monitor" AutomationProperties.Name="Battery Monitor">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE850;"/><TextBlock Style="{StaticResource NavLabel}" Text="Battery Monitor"/></StackPanel>
 </Button>
 <Button Style="{StaticResource Nav}" Click="QuickControl_Click" Tag="" ToolTip="Quick Control" AutomationProperties.Name="Quick Control">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9E9;"/><TextBlock Style="{StaticResource NavLabel}" Text="Quick Control"/></StackPanel>
 </Button>
-<TextBlock Style="{StaticResource NavGroup}" Text="SISTEMA"/><Button Style="{StaticResource Nav}" Click="Intelligence_Click" Tag="" ToolTip="Intelligence Pack" AutomationProperties.Name="Intelligence Pack">
+<TextBlock Style="{StaticResource NavGroup}" Text="SISTEMA" Uid="SISTEMA"/><Button Style="{StaticResource Nav}" Click="Intelligence_Click" Tag="" ToolTip="Intelligence Pack" AutomationProperties.Name="Intelligence Pack">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE95E;"/><TextBlock Style="{StaticResource NavLabel}" Text="Intelligence Pack"/></StackPanel>
 </Button>
 <Button Style="{StaticResource Nav}" Click="AudioDoctor_Click" Tag="" ToolTip="Audio Doctor" AutomationProperties.Name="Audio Doctor">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9D9;"/><TextBlock Style="{StaticResource NavLabel}" Text="Audio Doctor"/></StackPanel>
 </Button>
-<Button Style="{StaticResource Nav}" Click="Settings_Click" Tag="Configurações" ToolTip="Configurações" AutomationProperties.Name="Configurações">
+<Button Style="{StaticResource Nav}" Click="Settings_Click" Tag="Configurações" ToolTip="Configurações" Uid="Configurações" AutomationProperties.Name="Configurações">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE713;"/><TextBlock Style="{StaticResource NavLabel}" Text="Configurações"/></StackPanel>
 </Button>
 <Button Style="{StaticResource Nav}" Click="AboutZeus_Click" Tag="" ToolTip="Atualizações" AutomationProperties.Name="Atualizações">
@@ -113,14 +113,14 @@
               <Border Style="{StaticResource Card}" Margin="0,0,8,10">
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Text="Saída de áudio" Style="{StaticResource MetricLabel}"/>
-                  <TextBlock Text="{Binding ElementName=VolumeLabel, Path=Text}" Style="{StaticResource MetricValue}"/>
+                  <TextBlock DataContext="{Binding ElementName=DashboardVolume}" Style="{StaticResource EndpointValue}"/>
                   <Slider x:Name="DashboardVolume" Value="{Binding ElementName=VolumeSlider, Path=Value, Mode=TwoWay}" Maximum="100" AutomationProperties.Name="Volume de saída"/>
                 </StackPanel>
               </Border>
               <Border Style="{StaticResource Card}">
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Text="Microfone" Style="{StaticResource MetricLabel}"/>
-                  <TextBlock Text="{Binding ElementName=MicLabel, Path=Text}" Style="{StaticResource MetricValue}"/>
+                  <TextBlock DataContext="{Binding ElementName=DashboardMicrophone}" Style="{StaticResource EndpointValue}"/>
                   <Slider x:Name="DashboardMicrophone" Value="{Binding ElementName=MicSlider, Path=Value, Mode=TwoWay}" Maximum="100" AutomationProperties.Name="Volume de microfone"/>
                 </StackPanel>
               </Border>
@@ -134,7 +134,12 @@
                   <TextBlock Text="Saída de áudio" Foreground="{StaticResource Secondary}"/>
                   <TextBlock Name="OverviewOutput" FontWeight="SemiBold" FontSize="15"/>
                   <TextBlock Name="DashboardOutputFormat" Foreground="{StaticResource Secondary}" FontSize="12"/>
-                  <zeus:SignalHistory x:Name="DashboardOutputHistory" Height="28" Foreground="{StaticResource Accent}" AutomationProperties.Name="Histórico de pico de saída"/>
+                  <Grid Height="32" Background="{StaticResource ChartSurface}" ClipToBounds="True">
+                    <zeus:SignalHistory x:Name="DashboardOutputHistory" Foreground="{StaticResource Accent}" AutomationProperties.Name="Histórico de pico de saída"/>
+                    <Canvas x:Name="DashboardOutputSamples" Visibility="Hidden">
+                      <Polyline x:Name="DashboardOutputWave" Stroke="{StaticResource Accent}" StrokeThickness="1.4" IsHitTestVisible="False"/>
+                    </Canvas>
+                  </Grid>
                 </StackPanel>
               </DockPanel>
             </Border>
@@ -145,7 +150,12 @@
                   <TextBlock Text="Microfone" Foreground="{StaticResource Secondary}"/>
                   <TextBlock Name="OverviewInput" FontWeight="SemiBold" FontSize="15"/>
                   <TextBlock Name="DashboardInputFormat" Foreground="{StaticResource Secondary}" FontSize="12"/>
-                  <zeus:SignalHistory x:Name="DashboardMicrophoneHistory" Height="28" Foreground="{StaticResource Signal}" AutomationProperties.Name="Histórico de pico do microfone"/>
+                  <Grid Height="32" Background="{StaticResource ChartSurface}" ClipToBounds="True">
+                    <zeus:SignalHistory x:Name="DashboardMicrophoneHistory" Foreground="{StaticResource Signal}" AutomationProperties.Name="Histórico de pico do microfone"/>
+                    <Canvas x:Name="DashboardMicrophoneSamples" Visibility="Hidden">
+                      <Polyline x:Name="DashboardMicrophoneWave" Stroke="{StaticResource Signal}" StrokeThickness="1.4" IsHitTestVisible="False"/>
+                    </Canvas>
+                  </Grid>
                 </StackPanel>
               </DockPanel>
             </Border>
