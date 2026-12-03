@@ -28,7 +28,7 @@ public partial class MainWindow
         var body = new StackPanel();
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
         Panel rows = compact ? new StackPanel() : new WrapPanel();
-        var channels = new Dictionary<string, (Slider Level, CheckBox Mute, ProgressBar Meter)>();
+        var channels = new Dictionary<string, (Slider Level, CheckBox Mute, ProgressBar Meter, Func<bool> Pending)>();
         body.Children.Add(status);
         body.Children.Add(new ScrollViewer { Content = rows, MaxHeight = compact ? 179 : 452, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         if (!compact)
@@ -49,6 +49,7 @@ public partial class MainWindow
             if (_output?.ID is not { } outputId)
             {
                 rows.Children.Clear();
+                channels.Clear();
                 displayed = null;
                 status.Text = L("Selecione uma saída do Windows.", "Select a Windows output.");
                 return;
@@ -59,7 +60,7 @@ public partial class MainWindow
                 var preferences = new Dictionary<string, float>(_intelligence.Sessions, StringComparer.OrdinalIgnoreCase);
                 var previous = seen.ToHashSet();
                 var snapshot = await Task.Run(() => ReadSessions(outputId, preferences, previous));
-                if (!body.IsVisible) return;
+                if (!body.IsVisible || !string.Equals(_output?.ID, outputId, StringComparison.OrdinalIgnoreCase)) return;
                 seen.UnionWith(snapshot.Select(session => outputId + session.Id));
                 if (seen.Count > 512)
                 {
@@ -71,7 +72,7 @@ public partial class MainWindow
                     : L($"{snapshot.Length} sessões ativas", $"{snapshot.Length} active sessions");
                 var current = compact ? snapshot.Take(4).ToArray() : snapshot.OrderBy(MixerCategory).ToArray();
                 var signature = outputId + string.Join("\n", current.Select(session => session.Id + MixerCategory(session)));
-                if (signature != displayed && !rows.IsMouseCaptureWithin)
+                if (signature != displayed && !rows.IsMouseCaptureWithin && !channels.Values.Any(channel => channel.Pending()))
                 {
                     displayed = signature;
                     rows.Children.Clear();
@@ -80,13 +81,14 @@ public partial class MainWindow
                     {
                         var channel = MixerRow(session, outputId, compact);
                         rows.Children.Add(channel.Card);
-                        channels.Add(session.Id, (channel.Level, channel.Mute, channel.Meter));
+                        channels.Add(session.Id, (channel.Level, channel.Mute, channel.Meter, channel.Pending));
                     }
                 }
                 foreach (var session in current)
                 {
                     if (!channels.TryGetValue(session.Id, out var channel)) continue;
                     channel.Meter.Value = session.Peak * 100;
+                    if (channel.Pending()) continue;
                     if (!channel.Level.IsKeyboardFocusWithin && !channel.Level.IsMouseCaptureWithin)
                         channel.Level.SetCurrentValue(Slider.ValueProperty, (double)session.Level * 100);
                     channel.Mute.IsChecked = session.Mute;
@@ -119,7 +121,7 @@ public partial class MainWindow
             ? L("Mídia", "Media") : L("Outros apps", "Other apps");
     }
 
-    private (FrameworkElement Card, Slider Level, CheckBox Mute, ProgressBar Meter) MixerRow(MixerEntry entry, string endpoint, bool compact)
+    private (FrameworkElement Card, Slider Level, CheckBox Mute, ProgressBar Meter, Func<bool> Pending) MixerRow(MixerEntry entry, string endpoint, bool compact)
     {
         var row = new StackPanel();
         var header = new DockPanel();
@@ -168,10 +170,14 @@ public partial class MainWindow
         var card = new Border { Style = (Style)FindResource("Card"), Child = row, Width = compact ? double.NaN : 131,
             Padding = new Thickness(compact ? 6 : 11), Margin = new Thickness(0, 0, compact ? 0 : 8, 6) };
         var debounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
-        debounce.Tick += async (_, _) =>
+        float? requested = null;
+        bool writingVolume = false, writingMute = false;
+        async Task ApplyVolume()
         {
             debounce.Stop();
-            var volume = (float)(level.Value / 100);
+            if (writingVolume || requested is not { } volume) return;
+            requested = null;
+            writingVolume = true;
             try
             {
                 await Task.Run(() => ChangeSession(endpoint, entry.Id, volume, null));
@@ -182,16 +188,31 @@ public partial class MainWindow
                 }
             }
             catch (Exception error) { Footer.Text = error.Message; }
+            finally
+            {
+                writingVolume = false;
+                if (requested is not null) debounce.Start();
+            }
+        }
+        debounce.Tick += async (_, _) => await ApplyVolume();
+        level.ValueChanged += (_, _) =>
+        {
+            if (!level.IsKeyboardFocusWithin && !level.IsMouseCaptureWithin) return;
+            requested = (float)(level.Value / 100);
+            debounce.Stop();
+            debounce.Start();
         };
-        level.ValueChanged += (_, _) => { if (level.IsKeyboardFocusWithin || level.IsMouseCaptureWithin) { debounce.Stop(); debounce.Start(); } };
-        row.Unloaded += (_, _) => debounce.Stop();
+        row.Unloaded += async (_, _) => await ApplyVolume();
         mute.Click += async (_, _) =>
         {
+            writingMute = true;
+            mute.IsEnabled = false;
             var isMuted = mute.IsChecked == true;
             try { await Task.Run(() => ChangeSession(endpoint, entry.Id, null, isMuted)); }
             catch (Exception error) { Footer.Text = error.Message; }
+            finally { writingMute = false; mute.IsEnabled = true; }
         };
-        return (card, level, mute, meter);
+        return (card, level, mute, meter, () => requested is not null || writingVolume || writingMute);
     }
 
     private static MixerEntry[] ReadSessions(string endpoint, Dictionary<string, float> preferences, HashSet<string> seen)

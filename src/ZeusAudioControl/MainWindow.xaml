@@ -33,7 +33,7 @@
 <Button Style="{StaticResource Nav}" Click="Microphone_Click" Tag="Microfone" ToolTip="Microfone" Uid="Microfone" AutomationProperties.Name="Microfone">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE720;"/><TextBlock Style="{StaticResource NavLabel}" Text="Microfone"/></StackPanel>
 </Button>
-<Button Style="{StaticResource Nav}" Click="Gaming_Click" Tag="" ToolTip="Gaming Mode" AutomationProperties.Name="Gaming Mode">
+<Button Style="{StaticResource Nav}" Click="Gaming_Click" Tag="" ToolTip="Gaming Mode" Uid="Gaming Mode" AutomationProperties.Name="Gaming Mode">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE7FC;"/><TextBlock Style="{StaticResource NavLabel}" Text="Gaming Mode"/></StackPanel>
 </Button>
 <Button Style="{StaticResource Nav}" Click="Routes_Click" Tag="Rotas" ToolTip="Rotas virtuais" Uid="Rotas virtuais" AutomationProperties.Name="Rotas virtuais">
@@ -45,25 +45,25 @@
 <Button Style="{StaticResource Nav}" Click="BatteryPage_Click" Tag="Battery Monitor" ToolTip="Battery Monitor" Uid="Battery Monitor" AutomationProperties.Name="Battery Monitor">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE850;"/><TextBlock Style="{StaticResource NavLabel}" Text="Battery Monitor"/></StackPanel>
 </Button>
-<Button Style="{StaticResource Nav}" Click="QuickControl_Click" Tag="" ToolTip="Quick Control" AutomationProperties.Name="Quick Control">
+<Button Style="{StaticResource Nav}" Click="QuickControl_Click" Tag="" ToolTip="Quick Control" Uid="Quick Control" AutomationProperties.Name="Quick Control">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9E9;"/><TextBlock Style="{StaticResource NavLabel}" Text="Quick Control"/></StackPanel>
 </Button>
-<TextBlock Style="{StaticResource NavGroup}" Text="SISTEMA" Uid="SISTEMA"/><Button Style="{StaticResource Nav}" Click="Intelligence_Click" Tag="" ToolTip="Intelligence Pack" AutomationProperties.Name="Intelligence Pack">
+<TextBlock Style="{StaticResource NavGroup}" Text="SISTEMA" Uid="SISTEMA"/><Button Style="{StaticResource Nav}" Click="Intelligence_Click" Tag="" ToolTip="Intelligence Pack" Uid="Intelligence Pack" AutomationProperties.Name="Intelligence Pack">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE95E;"/><TextBlock Style="{StaticResource NavLabel}" Text="Intelligence Pack"/></StackPanel>
 </Button>
-<Button Style="{StaticResource Nav}" Click="AudioDoctor_Click" Tag="" ToolTip="Audio Doctor" AutomationProperties.Name="Audio Doctor">
+<Button Style="{StaticResource Nav}" Click="AudioDoctor_Click" Tag="" ToolTip="Audio Doctor" Uid="Audio Doctor" AutomationProperties.Name="Audio Doctor">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9D9;"/><TextBlock Style="{StaticResource NavLabel}" Text="Audio Doctor"/></StackPanel>
 </Button>
 <Button Style="{StaticResource Nav}" Click="Settings_Click" Tag="Configurações" ToolTip="Configurações" Uid="Configurações" AutomationProperties.Name="Configurações">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE713;"/><TextBlock Style="{StaticResource NavLabel}" Text="Configurações"/></StackPanel>
 </Button>
-<Button Style="{StaticResource Nav}" Click="AboutZeus_Click" Tag="" ToolTip="Atualizações" AutomationProperties.Name="Atualizações">
+<Button Style="{StaticResource Nav}" Click="AboutZeus_Click" Tag="" ToolTip="Atualizações" Uid="Atualizações" AutomationProperties.Name="Atualizações">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE895;"/><TextBlock Style="{StaticResource NavLabel}" Text="Atualizações"/></StackPanel>
 </Button>
-<Button Style="{StaticResource Nav}" Click="Help_Click" Tag="" ToolTip="Ajuda e suporte" AutomationProperties.Name="Ajuda e suporte">
+<Button Style="{StaticResource Nav}" Click="Help_Click" Tag="" ToolTip="Ajuda e suporte" Uid="Ajuda e suporte" AutomationProperties.Name="Ajuda e suporte">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE897;"/><TextBlock Style="{StaticResource NavLabel}" Text="Ajuda e suporte"/></StackPanel>
 </Button>
-<Button Style="{StaticResource Nav}" Click="AboutSummary_Click" Tag="" ToolTip="Sobre o ZEUS" AutomationProperties.Name="Sobre o ZEUS">
+<Button Style="{StaticResource Nav}" Click="AboutSummary_Click" Tag="" ToolTip="Sobre o ZEUS" Uid="Sobre o ZEUS" AutomationProperties.Name="Sobre o ZEUS">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE946;"/><TextBlock Style="{StaticResource NavLabel}" Text="Sobre o ZEUS"/></StackPanel>
 </Button>
           </StackPanel>

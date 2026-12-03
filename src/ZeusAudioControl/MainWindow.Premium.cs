@@ -46,10 +46,14 @@ public partial class MainWindow
             group.Text = T(group.Uid);
         foreach (var button in NavigationItems.Children.OfType<Button>())
         {
-            var label = T(button.Uid);
-            button.ToolTip = label;
-            AutomationProperties.SetName(button, label);
-            if (button.Content is StackPanel content && content.Children[1] is TextBlock title) title.Text = label;
+            if (!string.IsNullOrWhiteSpace(button.Uid) && button.Content is StackPanel content &&
+                content.Children.OfType<TextBlock>().LastOrDefault() is { } title)
+            {
+                var label = T(button.Uid);
+                button.ToolTip = label;
+                AutomationProperties.SetName(button, label);
+                title.Text = label;
+            }
             if (Equals(button.Tag, _page))
             {
                 button.SetResourceReference(BackgroundProperty, "ActiveSurface");
@@ -276,7 +280,11 @@ public partial class MainWindow
         _eqProfile = oldProfile;
         Navigate("Visão geral");
         UpdateLayout();
-        var dashboard = NavigationItems.Children.OfType<Button>().Single(button => Equals(button.Tag, "Visão geral"));
+        var buttons = NavigationItems.Children.OfType<Button>().ToArray();
+        if (buttons.Any(button => string.IsNullOrWhiteSpace(AutomationProperties.GetName(button)) ||
+            string.IsNullOrWhiteSpace(button.ToolTip?.ToString())))
+            throw new InvalidOperationException("A navigation item lost its accessible name or tooltip.");
+        var dashboard = buttons.Single(button => Equals(button.Tag, "Visão geral"));
         if (PageTitle.Text != "Dashboard" || dashboard.Background != FindResource("ActiveSurface") ||
             DashboardMixer.Children.Count != 1 || DashboardEq.ActualHeight <= 0)
             throw new InvalidOperationException("The dashboard, page selection or mixer preview did not render.");

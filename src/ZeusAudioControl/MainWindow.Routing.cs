@@ -306,15 +306,15 @@ public partial class MainWindow
         var foreground = IsVisible && WindowState != WindowState.Minimized;
         var visible = _page == "Rotas" && foreground;
         var smart = _page == "Smart Voice" && foreground;
-        var equalizer = _page == "Áudio" && foreground;
+        var equalizer = _page == "Áudio" && foreground && EqCurve.IsVisible;
         var dashboard = _page == "Visão geral" && foreground;
         foreach (var active in _routes.Values)
             active.Audio.SetTelemetry(visible && active == selected || smart && active.Endpoints.Kind == RouteKind.Microphone || equalizer && active.Endpoints.Kind == RouteKind.Playback ||
                 dashboard && active.Endpoints.Kind is RouteKind.Playback or RouteKind.Microphone);
         if (dashboard)
         {
-            DrawDashboardWave(RouteKind.Playback, DashboardOutputSamples, DashboardOutputWave, DashboardOutputHistory, processed: true);
-            DrawDashboardWave(RouteKind.Microphone, DashboardMicrophoneSamples, DashboardMicrophoneWave, DashboardMicrophoneHistory, processed: false);
+            DrawDashboardWave(RouteKind.Playback, DashboardOutputSamples, DashboardOutputWave, DashboardOutputHistory, _output?.ID, processed: true);
+            DrawDashboardWave(RouteKind.Microphone, DashboardMicrophoneSamples, DashboardMicrophoneWave, DashboardMicrophoneHistory, _input?.ID, processed: false);
         }
         if (smart) PollSmartVoiceMeters();
         if (equalizer)
@@ -348,10 +348,10 @@ public partial class MainWindow
         SpectrumLine.Points = SpectrumPoints(SpectrumCanvas.ActualWidth, SpectrumCanvas.ActualHeight);
     }
 
-    private void DrawDashboardWave(RouteKind kind, Canvas canvas, Polyline wave, SignalHistory history, bool processed)
+    private void DrawDashboardWave(RouteKind kind, Canvas canvas, Polyline wave, SignalHistory history, string? endpoint, bool processed)
     {
         var route = _routes.GetValueOrDefault(kind);
-        var tap = route is { Running: true }
+        var tap = route is { Running: true } && string.Equals(endpoint, processed ? route.Endpoints.Output : route.Endpoints.Input, StringComparison.OrdinalIgnoreCase)
             ? processed ? Volatile.Read(ref route.Audio.After) : Volatile.Read(ref route.Audio.Before)
             : null;
         if (tap is null)
