@@ -95,7 +95,15 @@ public partial class MainWindow
         {
             var area = new Rect(element.RenderSize);
             drawing.DrawRectangle(Background, null, area);
-            drawing.DrawRectangle(new VisualBrush(element), null, area);
+            var client = new VisualBrush(element)
+            {
+                Viewbox = area,
+                ViewboxUnits = BrushMappingMode.Absolute,
+                Stretch = Stretch.None,
+                AlignmentX = AlignmentX.Left,
+                AlignmentY = AlignmentY.Top
+            };
+            drawing.DrawRectangle(client, null, area);
         }
         bitmap.Render(backdrop);
         var encoder = new PngBitmapEncoder();
