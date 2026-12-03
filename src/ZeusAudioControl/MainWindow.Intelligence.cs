@@ -15,6 +15,7 @@ public partial class MainWindow
     private sealed class IntelligenceSettings
     {
         public bool Automation { get; set; }
+        public bool SetupGuideDismissed { get; set; }
         public bool VoiceAutomation { get; set; }
         public List<VoiceAssociation> VoiceAssociations { get; set; } = [];
         public bool GamingAuto { get; set; }

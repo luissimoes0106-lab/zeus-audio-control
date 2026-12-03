@@ -329,8 +329,8 @@ public partial class MainWindow : Window
                 var cpu = process.TotalProcessorTime;
                 var elapsed = (now - _lastCpuAt).TotalSeconds;
                 var percent = elapsed > 0 && _lastCpuAt != default
-                    ? 100 * (cpu - _lastCpu).TotalSeconds / elapsed / Environment.ProcessorCount : 0;
-                Performance.Text = $"CPU: {percent:0.0}%  ·  RAM: {process.WorkingSet64 / 1048576.0:0} MB";
+                    ? $"{100 * (cpu - _lastCpu).TotalSeconds / elapsed / Environment.ProcessorCount:0.0}%" : "—";
+                Performance.Text = $"CPU: {percent}  ·  RAM: {process.WorkingSet64 / 1048576.0:0} MiB";
                 _lastCpu = cpu;
                 _lastCpuAt = now;
             }

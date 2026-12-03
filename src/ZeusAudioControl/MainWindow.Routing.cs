@@ -254,6 +254,7 @@ public partial class MainWindow
         var voiceLabel = _voiceProfile switch
         {
             "gaming" => "Gaming", "communication" => L("Comunicação", "Communication"),
+            "whatsapp" => "WhatsApp", "meet" => "Google Meet", "obs" => "OBS Studio", "discord" => "Discord",
             "studio" => "Studio", "record" => L("Gravação", "Recording"), _ => L("Personalizado", "Custom")
         };
         OverviewProfile.Text = $"EQ · {eq}     /     {L("Voz", "Voice")} · {voiceLabel}";

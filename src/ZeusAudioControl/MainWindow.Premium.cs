@@ -35,6 +35,9 @@ public partial class MainWindow
             "Battery Monitor" => L("Leitura de bateria e compatibilidade", "Battery readings and compatibility"),
             _ => ""
         };
+        GuideSummary.Text = L("Primeira configuração · confira seus dispositivos e rotas.", "First setup · check your devices and routes.");
+        OpenGuide.Content = L("Abrir guia", "Open guide");
+        DismissGuide.Content = L("Dispensar", "Dismiss");
         foreach (var button in NavigationItems.Children.OfType<Button>())
         {
             if (Equals(button.Tag, _page))
@@ -52,7 +55,10 @@ public partial class MainWindow
 
     private void InitializePremiumPages()
     {
+        PaintEqCurve();
         DashboardMixer.Children.Add(BuildMixerPanel(compact: true));
+        FirstRunGuide.Visibility = !_intelligence.SetupGuideDismissed && Environment.GetEnvironmentVariable("ZEUS_UI_SMOKE_PROFILE") is null
+            ? Visibility.Visible : Visibility.Collapsed;
 
         AddSelector(DevicesPanel, OutputDevices, L("Saída de áudio", "Audio output"), Audio_Click);
         AddSelector(DevicesPanel, InputDevices, L("Microfone", "Microphone"), Microphone_Click);
@@ -135,6 +141,13 @@ public partial class MainWindow
     private void DevicesPage_Click(object sender, RoutedEventArgs e) => Navigate("Dispositivos");
     private void BatteryPage_Click(object sender, RoutedEventArgs e) => Navigate("Battery Monitor");
 
+    private void DismissSetupGuide_Click(object sender, RoutedEventArgs e)
+    {
+        FirstRunGuide.Visibility = Visibility.Collapsed;
+        _intelligence.SetupGuideDismissed = true;
+        SaveIntelligence();
+    }
+
     private void Help_Click(object sender, RoutedEventArgs e)
     {
         var (window, body) = BrandWindow(L("Ajuda e suporte", "Help and support"));
@@ -190,7 +203,7 @@ public partial class MainWindow
         var oldEq = CurrentEq();
         var oldProfile = _eqProfile;
         EqPreset_Click(new Button { Tag = "fps" }, new RoutedEventArgs());
-        if (_eqProfile != "fps" || CurrentEq().SequenceEqual(oldEq) && !oldEq.SequenceEqual(GamingRules.Preset("fps")))
+        if (_eqProfile != "fps" || !CurrentEq().SequenceEqual(GamingRules.Preset("fps")))
             throw new InvalidOperationException("The dashboard preset did not update the existing equalizer.");
         ApplyEq(oldEq);
         _eqProfile = oldProfile;

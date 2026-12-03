@@ -45,6 +45,7 @@ try {
         }
     }
     $samples | Export-Csv -LiteralPath $Output -NoTypeInformation
+    $samples | Format-Table -AutoSize | Out-String -Width 160 | Write-Host
 }
 finally {
     $env:ZEUS_UI_SMOKE_PROFILE = $originalProfile

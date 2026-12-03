@@ -11,7 +11,7 @@ public sealed class SignalHistory : Control
 
     public void Push(float peak)
     {
-        _values[_next] = Math.Clamp(peak, 0, 1);
+        _values[_next] = float.IsFinite(peak) ? Math.Clamp(peak, 0, 1) : 0;
         _next = (_next + 1) % _values.Length;
         InvalidateVisual();
     }
