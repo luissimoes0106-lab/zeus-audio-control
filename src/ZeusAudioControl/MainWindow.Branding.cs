@@ -29,7 +29,6 @@ public partial class MainWindow
             ResizeMode = ResizeMode.NoResize, FontFamily = FontFamily, FontSize = FontSize, Content = body
         };
         window.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/ZeusAudioControl;component/Theme.xaml", UriKind.Absolute) });
-        window.Resources[typeof(Button)] = Resources[typeof(Button)];
         return (window, body);
     }
 
@@ -38,6 +37,12 @@ public partial class MainWindow
         if (_quickControl is { } existing) { existing.Activate(); return; }
         if (!IsVisible) RestoreWindow();
         var (window, body) = BrandWindow("ZEUS Quick Control");
+        foreach (var source in new[] { OverviewProfile, OverviewFilters })
+        {
+            var summary = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            summary.SetBinding(TextBlock.TextProperty, new Binding(nameof(TextBlock.Text)) { Source = source });
+            body.Children.Add(summary);
+        }
         AddVolume(L("Saída", "Output"), VolumeSlider, MuteToggle);
         AddVolume(L("Microfone", "Microphone"), MicSlider, MicMute);
         var routing = new Button { Content = L("Abrir rotas", "Open routes"), Margin = new Thickness(0, 10, 0, 0) };
@@ -52,6 +57,8 @@ public partial class MainWindow
         var gaming = new Button { Content = "ZEUS Gaming Mode" };
         gaming.Click += Gaming_Click;
         body.Children.Add(gaming);
+        PageAction(body, "Smart Voice", (_, _) => { window.Close(); Navigate("Smart Voice"); });
+        PageAction(body, L("Abrir painel principal", "Open dashboard"), (_, _) => { window.Close(); RestoreWindow(); Navigate("Visão geral"); });
         var presets = new WrapPanel();
         foreach (var (label, key) in new[] { ("Gaming FPS", "fps"), (L("Gaming Imersivo", "Gaming Immersive"), "immersive"), (L("Música", "Music"), "music"), (L("Filmes", "Movies"), "movie"), ("Flat", "flat") })
         {

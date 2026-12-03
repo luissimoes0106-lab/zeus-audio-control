@@ -64,6 +64,7 @@ public partial class MainWindow : Window
         RestorePreferences();
         ApplyPreferences();
         BuildManagedPages();
+        InitializePremiumPages();
         _timer.Tick += (_, _) => PollAudio();
         _timer.Start();
         SystemEvents.SessionEnding += OnSessionEnding;
@@ -304,7 +305,14 @@ public partial class MainWindow : Window
         {
             try
             {
-                var peak = _input is null || !IsVisible ? 0 : _input.AudioMeterInformation.MasterPeakValue;
+                var foreground = IsVisible && WindowState != WindowState.Minimized;
+                var meterVisible = foreground && (_page is "Visão geral" or "Microfone" or "Smart Voice");
+                var peak = meterVisible ? _input?.AudioMeterInformation.MasterPeakValue ?? 0 : 0;
+                if (foreground && _page == "Visão geral")
+                {
+                    DashboardMicrophoneHistory.Push(peak);
+                    DashboardOutputHistory.Push(_output?.AudioMeterInformation.MasterPeakValue ?? 0);
+                }
                 var db = 20 * Math.Log10(Math.Max(0.000001, peak));
                 MicMeter.Value = Math.Clamp((db + 60) / 60 * 100, 0, 100);
                 PeakDb.Text = _english ? $"Peak: {db:0.0} dBFS" : $"Pico: {db:0.0} dBFS";
@@ -328,6 +336,7 @@ public partial class MainWindow : Window
             }
             PersistIfChanged();
             UpdateDashboard();
+            RefreshPremiumDashboard();
             if (_page == "Áudio" && _ticks % 70 == 0) _diagnosedOutput = null;
             PollIntelligence();
             var refresh = _endpointsChanged;
@@ -341,8 +350,8 @@ public partial class MainWindow : Window
             if (refresh) RefreshDevices();
             else
             {
-                if (!VolumeSlider.IsMouseCaptureWithin && !BalanceSlider.IsMouseCaptureWithin) SyncOutput();
-                if (!MicSlider.IsMouseCaptureWithin) SyncInput();
+                if (!DashboardVolume.IsMouseCaptureWithin && !VolumeSlider.IsMouseCaptureWithin && !BalanceSlider.IsMouseCaptureWithin) SyncOutput();
+                if (!DashboardMicrophone.IsMouseCaptureWithin && !MicSlider.IsMouseCaptureWithin) SyncInput();
             }
         }
         catch (Exception ex) { MicMeter.Value = 0; Footer.Text = $"Diagnóstico: {ex.Message}"; }
@@ -364,9 +373,11 @@ public partial class MainWindow : Window
     private void Navigate(string page)
     {
         _page = page;
-        PageTitle.Text = T(page);
+        UpdatePremiumNavigation();
         OverviewPanel.Visibility = page == "Visão geral" ? Visibility.Visible : Visibility.Collapsed;
         ControlsCard.Visibility = page == "Visão geral" ? Visibility.Collapsed : Visibility.Visible;
+        DevicesPanel.Visibility = page == "Dispositivos" ? Visibility.Visible : Visibility.Collapsed;
+        BatteryPanel.Visibility = page == "Battery Monitor" ? Visibility.Visible : Visibility.Collapsed;
         AudioPanel.Visibility = page == "Áudio" ? Visibility.Visible : Visibility.Collapsed;
         MicPanel.Visibility = page == "Microfone" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPanel.Visibility = page == "Configurações" ? Visibility.Visible : Visibility.Collapsed;
@@ -374,7 +385,10 @@ public partial class MainWindow : Window
         MixerPanel.Visibility = page == "Audio Mixer" ? Visibility.Visible : Visibility.Collapsed;
         ProfilesPanel.Visibility = page == "Meus Perfis" ? Visibility.Visible : Visibility.Collapsed;
         SmartVoicePanel.Visibility = page == "Smart Voice" ? Visibility.Visible : Visibility.Collapsed;
-        MainScroll.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(.82, 1, TimeSpan.FromMilliseconds(130)));
+        if (page == "Visão geral") RefreshPremiumDashboard();
+        if (IsVisible && WindowState != WindowState.Minimized && SystemParameters.ClientAreaAnimation &&
+            Environment.GetEnvironmentVariable("ZEUS_UI_SMOKE_PROFILE") is null)
+            MainScroll.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(.82, 1, TimeSpan.FromMilliseconds(130)));
         MainScroll.ScrollToTop();
     }
     private string StudioPath => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(_settingsPath)!, "studio.json");

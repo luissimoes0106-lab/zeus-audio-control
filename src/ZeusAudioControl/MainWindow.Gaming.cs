@@ -21,6 +21,7 @@ public partial class MainWindow
     private void Gaming_Click(object sender, RoutedEventArgs e)
     {
         var (window, body) = BrandWindow("ZEUS Gaming Mode");
+        window.Width = 660;
         if (sender is FrameworkElement element && Window.GetWindow(element) is { } owner) window.Owner = owner;
         var panel = new StackPanel();
         body.Children.Add(new ScrollViewer { Content = panel, MaxHeight = 440, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
@@ -42,7 +43,17 @@ public partial class MainWindow
         var remove = new Button { Content = L("Remover associação", "Remove association") };
         var communication = new Button { Content = L("Identificar aplicativo de comunicação", "Identify a communications app") };
         var preferences = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        panel.Children.Add(summary);
+        panel.Children.Add(new Border { Style = (Style)FindResource("Card"), Background = (System.Windows.Media.Brush)FindResource("HeroSurface"), Child = summary });
+        var presetCards = new WrapPanel();
+        foreach (var definition in new[] { ("Gaming FPS", 0), (L("Gaming Imersivo", "Gaming Immersive"), 1), (L("Personalizado", "Custom"), 2) })
+        {
+            var card = PageAction(presetCards, definition.Item1, (_, _) => choice.SelectedIndex = definition.Item2);
+            card.Style = (Style)FindResource("SecondaryButton");
+            choice.SelectionChanged += (_, _) =>
+                card.Style = (Style)FindResource(choice.SelectedIndex == definition.Item2 ? typeof(Button) : "SecondaryButton");
+            if (definition.Item2 == 0) card.Style = (Style)FindResource(typeof(Button));
+        }
+        panel.Children.Add(presetCards);
         panel.Children.Add(choice);
         panel.Children.Add(new WrapPanel { Children = { manual, off, voice, mixer } });
         panel.Children.Add(low);

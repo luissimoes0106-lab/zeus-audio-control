@@ -1,4 +1,4 @@
-# ZEUS Audio Control Beta 0.7.3
+# ZEUS Audio Control Beta 0.8
 
 Aplicativo offline, gratuito e de código aberto para controlar e processar áudio no Windows. A Beta 0.7 inclui um painel de dispositivos, equalizador de dez bandas, controles de voz, rotas WASAPI e diagnóstico de latência. Licença MIT.
 
@@ -26,7 +26,7 @@ dotnet build src/ZeusAudioControl -c Release -r win-x64
 dotnet run --project src/ZeusAudioControl
 ```
 
-O GitHub Actions testa e compila em Windows, gera instalador/ZIP/hashes, valida a interface em tamanhos diferentes e testa instalação e remoção no runner Windows. Tags `v0.7.3-beta*` preparam um pré-lançamento em rascunho.
+O GitHub Actions testa e compila em Windows, gera instalador/ZIP/hashes, valida a interface em tamanhos diferentes e testa instalação e remoção no runner Windows. Os artefatos da Beta 0.8 ficam vinculados à execução da branch.
 
 **Sobre o ZEUS** abre a verificação de versões públicas no GitHub quando solicitada. O download e a execução do instalador são manuais. Os controles de áudio continuam disponíveis offline.
 
@@ -37,3 +37,5 @@ A Beta 0.7.1 acrescenta o [ZEUS Intelligence Pack](docs/BETA-0.7.1-INTELLIGENCE.
 A Beta 0.7.2 integra o [ZEUS Gaming Mode e o diagnóstico seguro do H510-PRO Wireless](docs/BETA-0.7.2-GAMING.md).
 
 A Beta 0.7.3 integra Smart Voice, calibração avançada, páginas permanentes de Mixer e Perfis, Audio Doctor revisto e a captura passiva opcional do H510-PRO. Veja a [auditoria e os limites técnicos](docs/BETA-0.7.3.md).
+
+Consulte a [documentação da Beta 0.8](docs/BETA-0.8.md) e o [changelog](CHANGELOG.md).

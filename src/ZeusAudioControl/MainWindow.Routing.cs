@@ -299,11 +299,23 @@ public partial class MainWindow
     private void PollRoute()
     {
         var selected = SelectedRoute;
-        var visible = _page == "Rotas" && IsVisible;
-        var smart = _page == "Smart Voice" && IsVisible;
+        var foreground = IsVisible && WindowState != WindowState.Minimized;
+        var visible = _page == "Rotas" && foreground;
+        var smart = _page == "Smart Voice" && foreground;
+        var equalizer = _page == "Áudio" && foreground;
         foreach (var active in _routes.Values)
-            active.Audio.SetTelemetry(visible && active == selected || smart && active.Endpoints.Kind == RouteKind.Microphone);
+            active.Audio.SetTelemetry(visible && active == selected || smart && active.Endpoints.Kind == RouteKind.Microphone || equalizer && active.Endpoints.Kind == RouteKind.Playback);
         if (smart) PollSmartVoiceMeters();
+        if (equalizer)
+        {
+            var playback = _routes.GetValueOrDefault(RouteKind.Playback);
+            if (playback is { Running: true } && Volatile.Read(ref playback.Audio.After) is { } playbackMeter)
+            {
+                playbackMeter.ReadSnapshot(_wetSamples);
+                EqSpectrum.Points = SpectrumPoints(EqCurve.ActualWidth, EqCurve.ActualHeight);
+            }
+            else if (EqSpectrum.Points.Count != 0) EqSpectrum.Points = new PointCollection();
+        }
         if (!visible || selected is not { Running: true }) return;
         var route = selected.Audio;
         var before = Volatile.Read(ref route.Before);
@@ -322,6 +334,11 @@ public partial class MainWindow
             RouteMetrics.Text += L(" · Se as interrupções persistirem, use o modo padrão.", " · Use standard mode if interruptions persist.");
         DryWave.Points = WavePoints(_drySamples, RouteWave.ActualWidth, RouteWave.ActualHeight);
         WetWave.Points = WavePoints(_wetSamples, RouteWave.ActualWidth, RouteWave.ActualHeight);
+        SpectrumLine.Points = SpectrumPoints(SpectrumCanvas.ActualWidth, SpectrumCanvas.ActualHeight);
+    }
+
+    private PointCollection SpectrumPoints(double width, double height)
+    {
         for (var i = 0; i < _spectrum.Length; i++)
         {
             _spectrum[i].X = _wetSamples[i] * SpectrumWindow[i];
@@ -334,9 +351,9 @@ public partial class MainWindow
             var index = (int)Math.Pow(1023, i / 64.0);
             var bin = _spectrum[index];
             var db = 20 * Math.Log10(Math.Max(1e-8, Math.Sqrt(bin.X * bin.X + bin.Y * bin.Y)));
-            points.Add(new Point(i * SpectrumCanvas.ActualWidth / 64, SpectrumCanvas.ActualHeight * (1 - Math.Clamp((db + 80) / 80, 0, 1))));
+            points.Add(new Point(i * width / 64, height * (1 - Math.Clamp((db + 80) / 80, 0, 1))));
         }
-        SpectrumLine.Points = points;
+        return points;
     }
 
     private static PointCollection WavePoints(float[] source, double width, double height)
@@ -351,13 +368,23 @@ public partial class MainWindow
 
     private void PaintEqCurve()
     {
-        if (_bands.Count != 10 || EqCurve.ActualWidth <= 0) return;
+        if (_bands.Count != 10) return;
+        DashboardEq.SetGains(_bands.Select(band => band.Value));
+        if (EqCurve.ActualWidth <= 0) return;
         EqCenter.X2 = EqCurve.ActualWidth;
         EqCenter.Y1 = EqCenter.Y2 = EqCurve.ActualHeight / 2;
         var points = new PointCollection(_bands.Count);
         for (var i = 0; i < _bands.Count; i++)
             points.Add(new Point((i + .5) * EqCurve.ActualWidth / _bands.Count, EqCurve.ActualHeight * (12 - _bands[i].Value) / 24));
         EqLine.Points = points;
+        var area = new StreamGeometry();
+        using (var geometry = area.Open())
+        {
+            geometry.BeginFigure(new Point(points[0].X, EqCurve.ActualHeight), true, true);
+            geometry.PolyLineTo(points, true, false);
+            geometry.LineTo(new Point(points[^1].X, EqCurve.ActualHeight), true, false);
+        }
+        EqFill.Data = area;
     }
 
     private void EqCurve_MouseDown(object sender, MouseButtonEventArgs e)

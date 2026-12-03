@@ -1,5 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.IO;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace ZeusAudioControl;
 
@@ -14,9 +17,9 @@ public partial class MainWindow
         brandingDialog.ApplyTemplate();
         if (brandingDialog.Icon is null) throw new InvalidOperationException("Branded dialog icon did not load.");
         brandingDialog.Close();
-        VerifyDialog("ZEUS Intelligence Pack", Intelligence_Click);
+        VerifyDialog("ZEUS Intelligence Pack", Intelligence_Click, "intelligence-pack");
         VerifyDialog("ZEUS Audio Mixer", Mixer_Click);
-        VerifyDialog("ZEUS Gaming Mode", Gaming_Click);
+        VerifyDialog("ZEUS Gaming Mode", Gaming_Click, "gaming-mode");
         VerifyDialog("H510-PRO · USB/HID", H510Diagnostics_Click);
         var hidReport = H510Diagnostics.Inspect();
         if (!hidReport.Contains("040B:0897", StringComparison.Ordinal) ||
@@ -24,27 +27,32 @@ public partial class MainWindow
             throw new InvalidOperationException("Safe HID inspection did not report an unavailable battery value.");
         if (GameExecutable(Environment.ProcessId) is null)
             throw new InvalidOperationException("The limited Windows executable-path query failed for ZEUS.");
-        VerifyDialog("ZEUS Quick Control", QuickControl_Click);
-        var sizes = new[] { new Size(630, 500), new Size(860, 620), new Size(1180, 760) };
-        var pages = new (string Page, FrameworkElement Panel)[]
+        VerifyDialog("ZEUS Quick Control", QuickControl_Click, "quick-control");
+        var sizes = new[] { new Size(630, 500), new Size(1366, 768), new Size(1920, 1080), new Size(2560, 1440) };
+        var pages = new (string Page, FrameworkElement Panel, string Id)[]
         {
-            ("Visão geral", OverviewPanel), ("Áudio", AudioPanel), ("Microfone", MicPanel),
-            ("Rotas", RoutesPanel), ("Configurações", SettingsPanel),
-            ("Audio Mixer", MixerPanel), ("Meus Perfis", ProfilesPanel), ("Smart Voice", SmartVoicePanel)
+            ("Visão geral", OverviewPanel, "dashboard"), ("Dispositivos", DevicesPanel, "devices"),
+            ("Battery Monitor", BatteryPanel, "battery"), ("Áudio", AudioPanel, "equalizer"),
+            ("Microfone", MicPanel, "microphone"), ("Rotas", RoutesPanel, "routes"),
+            ("Configurações", SettingsPanel, "settings"), ("Audio Mixer", MixerPanel, "mixer"),
+            ("Meus Perfis", ProfilesPanel, "profiles"), ("Smart Voice", SmartVoicePanel, "smart-voice")
         };
         foreach (var size in sizes)
         {
             Width = size.Width;
             Height = size.Height;
-            foreach (var (page, panel) in pages)
+            foreach (var (page, panel, id) in pages)
             {
                 Navigate(page);
                 UpdateLayout();
                 if (!panel.IsVisible || panel.ActualWidth <= 0 || panel.ActualWidth > MainScroll.ViewportWidth)
                     throw new InvalidOperationException($"Layout of {page} is outside the viewport at {size}.");
+                if (size.Width >= 1366 && (id == "dashboard" || size.Width == 1920))
+                    CapturePremiumPage(PremiumShell, $"{id}-{size.Width:0}x{size.Height:0}");
             }
         }
 
+        VerifyPremiumShell();
         Navigate("Áudio");
         UpdateLayout();
         if (VolumeSlider.Template.FindName("PART_Track", VolumeSlider) is not System.Windows.Controls.Primitives.Track ||
@@ -66,7 +74,29 @@ public partial class MainWindow
             throw new InvalidOperationException("Route language resources did not update.");
     }
 
-    private void VerifyDialog(string title, RoutedEventHandler open)
+    private void CapturePremiumPage(FrameworkElement element, string name)
+    {
+        var destination = Environment.GetEnvironmentVariable("ZEUS_UI_SMOKE_CAPTURES");
+        if (string.IsNullOrWhiteSpace(destination)) return;
+        Directory.CreateDirectory(destination);
+        var dpi = VisualTreeHelper.GetDpi(element);
+        var bitmap = new RenderTargetBitmap((int)Math.Ceiling(element.ActualWidth * dpi.DpiScaleX),
+            (int)Math.Ceiling(element.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+        var backdrop = new DrawingVisual();
+        using (var drawing = backdrop.RenderOpen())
+        {
+            var area = new Rect(element.RenderSize);
+            drawing.DrawRectangle(Background, null, area);
+            drawing.DrawRectangle(new VisualBrush(element), null, area);
+        }
+        bitmap.Render(backdrop);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var file = File.Create(Path.Combine(destination, name + ".png"));
+        encoder.Save(file);
+    }
+
+    private void VerifyDialog(string title, RoutedEventHandler open, string? capture = null)
     {
         Exception? issue = null;
         var visited = false;
@@ -77,7 +107,12 @@ public partial class MainWindow
             visited = true;
             if (popup.Icon is null || popup.Content is not FrameworkElement content || content.ActualHeight <= 0)
                 issue = new InvalidOperationException($"{title} did not render its content and icon.");
-            popup.Close();
+            try
+            {
+                if (capture is not null && popup.Content is FrameworkElement view) CapturePremiumPage(view, capture);
+            }
+            catch (Exception error) { issue = error; }
+            finally { popup.Close(); }
         });
         open(this, new RoutedEventArgs());
         if (issue is not null) throw issue;

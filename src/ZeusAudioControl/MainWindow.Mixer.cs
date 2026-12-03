@@ -13,7 +13,7 @@ namespace ZeusAudioControl;
 
 public partial class MainWindow
 {
-    private sealed record MixerEntry(string Id, string Name, string? Path, float Level, bool Mute);
+    private sealed record MixerEntry(string Id, string Name, string? Path, float Level, bool Mute, float Peak, bool System);
 
     private void Mixer_Click(object sender, RoutedEventArgs e)
     {
@@ -23,21 +23,29 @@ public partial class MainWindow
         window.ShowDialog();
     }
 
-    private StackPanel BuildMixerPanel()
+    private StackPanel BuildMixerPanel(bool compact = false)
     {
         var body = new StackPanel();
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        var rows = new StackPanel();
-        var scroll = new ScrollViewer { Content = rows, MaxHeight = 300, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        Panel rows = compact ? new StackPanel() : new WrapPanel();
+        var channels = new Dictionary<string, (Slider Level, CheckBox Mute, ProgressBar Meter)>();
         body.Children.Add(status);
-        body.Children.Add(scroll);
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        body.Children.Add(new ScrollViewer { Content = rows, MaxHeight = compact ? 179 : 452, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        if (!compact)
+        {
+            body.Children.Add(new TextBlock { Text = L("Volume geral da saída", "Master output volume"), Margin = new Thickness(0, 12, 0, 0) });
+            var master = new Slider { Maximum = 100 };
+            System.Windows.Automation.AutomationProperties.SetName(master, L("Volume geral da saída", "Master output volume"));
+            master.SetBinding(Slider.ValueProperty, new System.Windows.Data.Binding(nameof(Slider.Value)) { Source = VolumeSlider, Mode = System.Windows.Data.BindingMode.TwoWay });
+            body.Children.Add(master);
+        }
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(compact ? 1800 : 850) };
         var seen = new HashSet<string>();
         string? displayed = null;
         bool busy = false;
         async Task Refresh()
         {
-            if (busy) return;
+            if (busy || !body.IsVisible || Window.GetWindow(body)?.WindowState == WindowState.Minimized) return;
             if (_output?.ID is not { } outputId)
             {
                 rows.Children.Clear();
@@ -58,14 +66,31 @@ public partial class MainWindow
                     seen.Clear();
                     seen.UnionWith(snapshot.Select(session => outputId + session.Id));
                 }
-                var signature = outputId + string.Join("\n", snapshot.Select(session => $"{session.Id}:{session.Level:0.000}:{session.Mute}"));
-                if (signature == displayed || rows.IsMouseCaptureWithin) return;
-                displayed = signature;
                 status.Text = snapshot.Length == 0
                     ? L("Nenhum aplicativo com sessão ativa nesta saída.", "No apps have an active session on this output.")
-                    : $"{_output?.FriendlyName} · {snapshot.Length}";
-                rows.Children.Clear();
-                foreach (var session in snapshot) rows.Children.Add(MixerRow(session, outputId));
+                    : L($"{snapshot.Length} sessões ativas", $"{snapshot.Length} active sessions");
+                var current = compact ? snapshot.Take(4).ToArray() : snapshot.OrderBy(MixerCategory).ToArray();
+                var signature = outputId + string.Join("\n", current.Select(session => session.Id + MixerCategory(session)));
+                if (signature != displayed && !rows.IsMouseCaptureWithin)
+                {
+                    displayed = signature;
+                    rows.Children.Clear();
+                    channels.Clear();
+                    foreach (var session in current)
+                    {
+                        var channel = MixerRow(session, outputId, compact);
+                        rows.Children.Add(channel.Card);
+                        channels.Add(session.Id, (channel.Level, channel.Mute, channel.Meter));
+                    }
+                }
+                foreach (var session in current)
+                {
+                    if (!channels.TryGetValue(session.Id, out var channel)) continue;
+                    channel.Meter.Value = session.Peak * 100;
+                    if (!channel.Level.IsKeyboardFocusWithin && !channel.Level.IsMouseCaptureWithin)
+                        channel.Level.SetCurrentValue(Slider.ValueProperty, (double)session.Level * 100);
+                    channel.Mute.IsChecked = session.Mute;
+                }
             }
             catch (Exception error) { if (body.IsVisible) status.Text = error.Message; }
             finally { busy = false; }
@@ -81,9 +106,22 @@ public partial class MainWindow
         return body;
     }
 
-    private FrameworkElement MixerRow(MixerEntry entry, string endpoint)
+    private string MixerCategory(MixerEntry entry)
     {
-        var row = new StackPanel { Margin = new Thickness(0, 4, 0, 6) };
+        if (entry.System) return L("Sistema", "System");
+        if (entry.Path is not { } path) return L("Outros apps", "Other apps");
+        if (_intelligence.Games.Any(rule => string.Equals(rule.Executable, path, StringComparison.OrdinalIgnoreCase)))
+            return L("Jogos", "Games");
+        if (string.Equals(path, _intelligence.CommunicationsApp, StringComparison.OrdinalIgnoreCase) ||
+            _intelligence.VoiceAssociations.Any(rule => string.Equals(rule.Executable, path, StringComparison.OrdinalIgnoreCase)))
+            return L("Comunicação", "Communications");
+        return entry.Name.ToLowerInvariant() is "spotify" or "vlc" or "wmplayer" or "music.ui" or "mpv"
+            ? L("Mídia", "Media") : L("Outros apps", "Other apps");
+    }
+
+    private (FrameworkElement Card, Slider Level, CheckBox Mute, ProgressBar Meter) MixerRow(MixerEntry entry, string endpoint, bool compact)
+    {
+        var row = new StackPanel();
         var header = new DockPanel();
         if (entry.Path is { } executable)
         {
@@ -99,18 +137,36 @@ public partial class MainWindow
             }
             catch (Exception error) when (error is IOException or ArgumentException or System.ComponentModel.Win32Exception) { }
         }
-        var role = entry.Path is not { } path ? "" :
-            string.Equals(path, _intelligence.CommunicationsApp, StringComparison.OrdinalIgnoreCase)
-                ? L(" · Comunicação", " · Communications")
-                : _intelligence.Games.Any(rule => string.Equals(rule.Executable, path, StringComparison.OrdinalIgnoreCase))
-                    ? L(" · Jogo", " · Game") : "";
-        header.Children.Add(new TextBlock { Text = entry.Name + role, TextWrapping = TextWrapping.Wrap });
+        header.Children.Add(new TextBlock { Text = entry.Name, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap, ToolTip = entry.Name });
         row.Children.Add(header);
-        var level = new Slider { Minimum = 0, Maximum = 100, Value = entry.Level * 100, TabIndex = 0 };
+        var level = new Slider { Minimum = 0, Maximum = 100, Value = entry.Level * 100, Height = compact ? 17 : 104,
+            Orientation = compact ? Orientation.Horizontal : Orientation.Vertical };
         System.Windows.Automation.AutomationProperties.SetName(level, entry.Name);
-        var mute = new CheckBox { Content = L("Silenciar", "Mute"), IsChecked = entry.Mute };
-        row.Children.Add(level);
+        var mute = new CheckBox { Content = L("Silenciar", "Mute"), IsChecked = entry.Mute, FontSize = 12 };
+        System.Windows.Automation.AutomationProperties.SetName(mute, $"{L("Silenciar", "Mute")} {entry.Name}");
+        var meter = new ProgressBar { Maximum = 100, Value = entry.Peak * 100, Foreground = (Brush)FindResource("Signal"),
+            Background = (Brush)FindResource("Surface"), Width = compact ? double.NaN : 6, Height = compact ? 3 : 92,
+            Orientation = compact ? Orientation.Horizontal : Orientation.Vertical };
+        var value = new TextBlock { FontSize = 12 };
+        value.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(nameof(Slider.Value)) { Source = level, StringFormat = "{0:0}%" });
+        if (compact)
+        {
+            var line = new DockPanel();
+            DockPanel.SetDock(value, Dock.Right);
+            line.Children.Add(value);
+            line.Children.Add(level);
+            row.Children.Add(line);
+            row.Children.Add(meter);
+        }
+        else
+        {
+            row.Children.Add(new TextBlock { Text = MixerCategory(entry), FontSize = 11, Foreground = (Brush)FindResource("Secondary") });
+            row.Children.Add(value);
+            row.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { meter, level } });
+        }
         row.Children.Add(mute);
+        var card = new Border { Style = (Style)FindResource("Card"), Child = row, Width = compact ? double.NaN : 131,
+            Padding = new Thickness(compact ? 6 : 11), Margin = new Thickness(0, 0, compact ? 0 : 8, 6) };
         var debounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
         debounce.Tick += async (_, _) =>
         {
@@ -127,7 +183,7 @@ public partial class MainWindow
             }
             catch (Exception error) { Footer.Text = error.Message; }
         };
-        level.ValueChanged += (_, _) => { debounce.Stop(); debounce.Start(); };
+        level.ValueChanged += (_, _) => { if (level.IsKeyboardFocusWithin || level.IsMouseCaptureWithin) { debounce.Stop(); debounce.Start(); } };
         row.Unloaded += (_, _) => debounce.Stop();
         mute.Click += async (_, _) =>
         {
@@ -135,7 +191,7 @@ public partial class MainWindow
             try { await Task.Run(() => ChangeSession(endpoint, entry.Id, null, isMuted)); }
             catch (Exception error) { Footer.Text = error.Message; }
         };
-        return row;
+        return (card, level, mute, meter);
     }
 
     private static MixerEntry[] ReadSessions(string endpoint, Dictionary<string, float> preferences, HashSet<string> seen)
@@ -167,7 +223,7 @@ public partial class MainWindow
                 var audio = session.SimpleAudioVolume;
                 if (path is not null && !seen.Contains(endpoint + id) && preferences.TryGetValue(path, out var saved) && float.IsFinite(saved))
                     audio.Volume = Math.Clamp(saved, 0, 1);
-                result.Add(new MixerEntry(id, string.IsNullOrWhiteSpace(name) ? $"PID {session.GetProcessID}" : name, path, audio.Volume, audio.Mute));
+                result.Add(new MixerEntry(id, string.IsNullOrWhiteSpace(name) ? $"PID {session.GetProcessID}" : name, path, audio.Volume, audio.Mute, session.AudioMeterInformation.MasterPeakValue, session.IsSystemSoundsSession));
             }
             catch (System.Runtime.InteropServices.COMException) { }
         }

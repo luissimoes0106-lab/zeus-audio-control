@@ -2,7 +2,6 @@ name: Windows build
 on:
   push:
     branches: [main, 'feature/**']
-    tags: ['v0.7.3-beta*']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -49,11 +48,13 @@ jobs:
           cp LICENSE dist/portable/
           cp -r licenses dist/portable/
           cd dist/portable
-          zip -qr ../ZEUS-Audio-Control-Beta-0.7.3-Portable-x64.zip ZeusAudioControl.exe LICENSE licenses
+          zip -qr ../ZEUS-Audio-Control-Beta-0.8-Portable-x64.zip ZeusAudioControl.exe LICENSE licenses
           cd ..
-          sha256sum ZEUS-Audio-Control-Beta-0.7.3-{Portable-x64.zip,Setup-x64.exe} > SHA256SUMS.txt
+          cp portable/ZeusAudioControl.exe ZEUS-Audio-Control-Beta-0.8-Portable-x64.exe
+          zip -q ZEUS-Audio-Control-Beta-0.8-Complete-x64.zip ZEUS-Audio-Control-Beta-0.8-{Portable-x64.zip,Setup-x64.exe}
+          sha256sum ZEUS-Audio-Control-Beta-0.8-* > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
-          unzip -t ZEUS-Audio-Control-Beta-0.7.3-Portable-x64.zip
+          unzip -t ZEUS-Audio-Control-Beta-0.8-Portable-x64.zip
       - uses: actions/upload-artifact@v4
         with:
           name: ZeusAudioControl-win-x64
@@ -66,7 +67,17 @@ jobs:
   install-smoke:
     needs: package
     runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read
     steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: ZeusAudioControl-win-x64
+          path: previous
+          run-id: 45722452043
+          github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
           name: ZeusAudioControl-win-x64
@@ -87,7 +98,17 @@ jobs:
             $previous.IconLocation = "$env:WINDIR\System32\notepad.exe,0"
             $previous.Save()
           }
-          $installer = Start-Process dist/ZEUS-Audio-Control-Beta-0.7.3-Setup-x64.exe -ArgumentList '/S' -Wait -PassThru
+          $previousSetup = Start-Process previous/ZEUS-Audio-Control-Beta-0.7.3-Setup-x64.exe -ArgumentList '/S' -Wait -PassThru
+          if ($previousSetup.ExitCode -ne 0 -or !(Test-Path $app) -or (Get-Item $app).VersionInfo.ProductVersion -notlike '0.7.3*') {
+            throw "The pinned Beta 0.7.3 baseline did not install"
+          }
+          Copy-Item $app ./previous/ZeusAudioControl.exe
+          $env:ZEUS_UI_SMOKE_PROFILE = Join-Path $env:RUNNER_TEMP 'zeus-ui-smoke-profile'
+          $oldProfile = Join-Path $env:ZEUS_UI_SMOKE_PROFILE 'Profiles/Compatibilidade.json'
+          New-Item -ItemType Directory -Force (Split-Path $oldProfile) | Out-Null
+          '{"Gain":4,"Enabled":true,"HighPass":true,"Gate":true,"Threshold":-46,"Compressor":true,"Presence":2,"Noise":18}' | Set-Content $oldProfile -Encoding utf8
+          $before = (Get-FileHash $oldProfile).Hash
+          $installer = Start-Process dist/ZEUS-Audio-Control-Beta-0.8-Setup-x64.exe -ArgumentList '/S' -Wait -PassThru
           if ($installer.ExitCode -ne 0 -or !(Test-Path $app) -or !(Test-Path $shortcut)) {
             throw "Installation did not produce the executable and Start menu shortcut"
           }
@@ -99,11 +120,11 @@ jobs:
               throw "Shortcut target or icon is incorrect: $link"
             }
           }
-          Expand-Archive dist/ZEUS-Audio-Control-Beta-0.7.3-Portable-x64.zip -DestinationPath portable
+          Expand-Archive dist/ZEUS-Audio-Control-Beta-0.8-Portable-x64.zip -DestinationPath portable
           if ((Get-FileHash $app).Hash -ne (Get-FileHash portable/ZeusAudioControl.exe).Hash) {
             throw "Installed executable differs from the portable executable"
           }
-          $env:ZEUS_UI_SMOKE_PROFILE = Join-Path $env:RUNNER_TEMP 'zeus-ui-smoke-profile'
+          $env:ZEUS_UI_SMOKE_CAPTURES = Join-Path $env:RUNNER_TEMP 'zeus-ui-captures'
           $smoke = Start-Process $app -ArgumentList '--ui-smoke' -PassThru
           if (!$smoke.WaitForExit(30000)) {
             Stop-Process -Id $smoke.Id -Force
@@ -114,6 +135,8 @@ jobs:
             if (Test-Path $details) { Get-Content $details }
             throw "UI smoke test failed"
           }
+          if ((Get-FileHash $oldProfile).Hash -ne $before) { throw "Upgrade changed the legacy profile" }
+          ./tests/measure-idle.ps1 -Baseline previous/ZeusAudioControl.exe -Candidate $app -Output (Join-Path $env:ZEUS_UI_SMOKE_CAPTURES 'idle-performance.csv')
           Start-Process $uninstaller -ArgumentList '/S' -Wait
           for ($attempt = 0; $attempt -lt 20 -and (Test-Path $install); $attempt++) {
             Start-Sleep -Milliseconds 500
@@ -121,26 +144,9 @@ jobs:
           if ((Test-Path $app) -or (Test-Path $shortcut)) {
             throw "Uninstallation left the executable or Start menu shortcut"
           }
-
-  release:
-    if: startsWith(github.ref, 'refs/tags/v0.7.3-beta')
-    needs: install-smoke
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
+          if ((Get-FileHash $oldProfile).Hash -ne $before) { throw "Uninstall changed the legacy profile" }
+      - uses: actions/upload-artifact@v4
         with:
-          name: ZeusAudioControl-win-x64
-          path: dist
-      - name: Prepare beta release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --repo "$REPOSITORY" --clobber
-          else
-            gh release create "$TAG" dist/* --repo "$REPOSITORY" --verify-tag --draft --prerelease --title 'ZEUS Audio Control Beta 0.7.3' --notes 'Windows 10/11 x64. The installer and portable executable are unsigned. Verify SHA256SUMS.txt before opening.'
-          fi
+          name: ZeusAudioControl-WPF-validation
+          path: ${{ runner.temp }}/zeus-ui-captures/
+          if-no-files-found: error

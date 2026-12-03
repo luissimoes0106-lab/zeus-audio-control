@@ -111,7 +111,7 @@ public partial class MainWindow
         Language = System.Windows.Markup.XmlLanguage.GetLanguage(english ? "en-US" : "pt-BR");
         for (var i = 0; i < Labels.Length; i++)
             Resources["Label" + i] = english ? Labels[i].English : Labels[i].Portuguese;
-        PageTitle.Text = T(_page);
+        UpdatePremiumNavigation();
         UpdateRouteLabels();
         Resources["ProfilesNavigation"] = L("Meus Perfis", "My Profiles");
         Resources["VoiceLimiterLabel"] = L("Teto digital do limitador de voz", "Voice limiter digital ceiling");

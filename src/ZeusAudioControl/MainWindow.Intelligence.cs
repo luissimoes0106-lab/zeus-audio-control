@@ -22,6 +22,7 @@ public partial class MainWindow
         public List<GamingBinding> Games { get; set; } = [];
         public string? CommunicationsApp { get; set; }
         public List<AppProfile> Profiles { get; set; } = [];
+        public List<string> FavoriteProfiles { get; set; } = [];
         public Dictionary<string, EndpointPreference> Endpoints { get; set; } = [];
         public Dictionary<string, float> Sessions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
         public string[] Shortcuts { get; set; } = ["Ctrl+Alt+Up", "Ctrl+Alt+Down", "Ctrl+Alt+M", "Ctrl+Alt+I"];
