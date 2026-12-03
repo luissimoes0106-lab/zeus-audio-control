@@ -49,10 +49,14 @@ public partial class MainWindow
                 PremiumShell.Arrange(new Rect(size));
                 if (Math.Abs(PremiumShell.ActualWidth - size.Width) > 1 || Math.Abs(PremiumShell.ActualHeight - size.Height) > 1)
                     throw new InvalidOperationException($"WPF did not arrange the requested viewport {size}.");
-                if (!panel.IsVisible || panel.ActualWidth <= 0 || panel.ActualWidth > MainScroll.ViewportWidth)
-                    throw new InvalidOperationException($"Layout of {page} is outside the viewport at {size}.");
                 if (size.Width >= 1366 && (id == "dashboard" || size.Width == 1920))
                     CapturePremiumPage(PremiumShell, $"{id}-{size.Width:0}x{size.Height:0}");
+                // ScrollViewer.ViewportWidth synchronizes through LayoutUpdated. The arranged presenter
+                // gives the usable width immediately after the detached-size layout pass.
+                var viewport = MainScroll.Template.FindName("PART_ScrollContentPresenter", MainScroll) as FrameworkElement;
+                var viewportWidth = viewport?.ActualWidth ?? MainScroll.ActualWidth;
+                if (!panel.IsVisible || panel.ActualWidth <= 0 || panel.ActualWidth > viewportWidth + 1)
+                    throw new InvalidOperationException($"Layout of {page} at {size}: panel {panel.ActualWidth}, viewport {viewportWidth}, visible {panel.IsVisible}.");
             }
         }
 
