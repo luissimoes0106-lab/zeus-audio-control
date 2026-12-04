@@ -3,6 +3,65 @@ using ZeusAudioControl;
 
 var tests = new (string, Action)[]
 {
+    ("Headset detection requires the H510-PRO model and wireless identity", () =>
+    {
+        Check(HeadsetCatalog.Detect("Fones de ouvido (H510-PRO Wireless headset)") == HeadsetCatalog.H510);
+        Check(HeadsetCatalog.Detect("Redragon Zeus Pro Wireless") == HeadsetCatalog.H510);
+        Check(HeadsetCatalog.Detect("Generic USB audio 040B:0897") == HeadsetCatalog.Generic);
+        Check(HeadsetCatalog.Detect("Redragon H510 USB Gaming Headset") == HeadsetCatalog.Generic);
+        var speaker = new HeadsetEndpoint("s", "Speakers", "Speakers");
+        var h510 = new HeadsetEndpoint("h", "H510-PRO Wireless headset", "H510");
+        var state = new HeadsetAppearanceFile();
+        Check(state.ChooseDisplayEndpoint([speaker], "s") == speaker);
+        Check(state.ChooseDisplayEndpoint([speaker, h510], "s") == h510);
+        Check(state.ChooseDisplayEndpoint([speaker], "s") == speaker);
+        Check(state.WithDevice("s", new HeadsetAppearance(Model: HeadsetCatalog.Generic))
+            .ChooseDisplayEndpoint([speaker, h510], "s") == speaker);
+    }),
+    ("Headset catalogs add validated offline choices without replacing built-ins", () =>
+    {
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("""
+            {"version":1,"colors":[{"id":"ocean","name":"Ocean","shell":"#112233","accent":"#55ccff"}],
+             "models":[{"id":"overear-custom","name":"My headset","variant":"generic"}]}
+            """));
+        var catalog = HeadsetCatalog.Read(stream);
+        var settings = new HeadsetAppearanceFile().WithCatalog(catalog).WithDevice("endpoint",
+            new HeadsetAppearance("overear-custom", "factory", "ocean", "#224466", "#88AAFF"));
+        Check(settings.Get("endpoint").Model == "overear-custom");
+        Check(settings.Get("endpoint").Physical == "factory");
+        Check(settings.Get("endpoint").Preview == "ocean");
+        Check(settings.Colors.Single(color => color.Id == "ocean").Accent == "#55CCFF");
+        Check(settings.Colors.Any(color => color.Id == "factory"));
+        var directory = Directory.CreateTempSubdirectory("zeus-headset-").FullName;
+        try
+        {
+            var path = Path.Combine(directory, "headsets.json");
+            ProfileFile.Write(path, settings);
+            var restored = ProfileFile.Read<HeadsetAppearanceFile>(path);
+            Check(restored.Get("endpoint") == settings.Get("endpoint"));
+            Check(restored.Models.Any(model => model.Id == "overear-custom"));
+        }
+        finally { Directory.Delete(directory, true); }
+    }),
+    ("Headset catalog rejects reserved IDs, malformed colors and unbounded input", () =>
+    {
+        foreach (var payload in new[]
+        {
+            """{"version":1,"colors":[{"id":"factory","name":"Fake","shell":"#112233","accent":"#445566"}]}""",
+            """{"version":1,"colors":[{"id":"bad","name":"Bad","shell":"url(https://site.example/a)","accent":"#445566"}]}""",
+            """{"version":1,"models":[{"id":"fake","name":"Invalid model","variant":"https://site.example/headset.obj"}]}"""
+        })
+        {
+            using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(payload));
+            try { HeadsetCatalog.Read(stream); }
+            catch (InvalidDataException) { continue; }
+            throw new Exception("Invalid catalog was accepted.");
+        }
+        using var oversized = new MemoryStream(new byte[HeadsetCatalog.MaximumBytes + 1]);
+        try { HeadsetCatalog.Read(oversized); }
+        catch (InvalidDataException) { return; }
+        throw new Exception("The catalog size limit was not applied.");
+    }),
     ("Passive HID capture accepts only the observed receiver collection", () =>
     {
         Check(H510Diagnostics.IsPassiveTarget(0x2A, 0xF100, 0, 13, 65, 0));

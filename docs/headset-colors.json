@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "colors": [
+    {
+      "id": "azul-petroleo",
+      "name": "Azul petróleo",
+      "shell": "#1C3440",
+      "accent": "#55D6E6"
+    },
+    {
+      "id": "violeta",
+      "name": "Violeta",
+      "shell": "#33264C",
+      "accent": "#C98CFF"
+    },
+    {
+      "id": "neve",
+      "name": "Branco gelo",
+      "shell": "#D2D6DF",
+      "accent": "#65CDEF"
+    },
+    {
+      "id": "preto-laranja",
+      "name": "Preto com laranja",
+      "shell": "#24252B",
+      "accent": "#FD832D"
+    }
+  ],
+  "models": [
+    {
+      "id": "meu-over-ear",
+      "name": "Meu headset over-ear",
+      "variant": "generic"
+    }
+  ]
+}

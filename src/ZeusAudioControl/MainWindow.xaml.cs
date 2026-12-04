@@ -157,6 +157,7 @@ public partial class MainWindow : Window
         SyncInput();
         ShowAliases();
         UpdateDashboard();
+        RefreshHeadsetVisual();
     }
 
     private void UpdateDeviceStatus()
@@ -178,6 +179,7 @@ public partial class MainWindow : Window
         SyncOutput();
         ShowAliases();
         UpdateDashboard();
+        RefreshHeadsetVisual();
     }
 
     private void InputDevices_SelectionChanged(object sender, SelectionChangedEventArgs e)

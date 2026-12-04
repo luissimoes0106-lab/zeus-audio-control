@@ -132,6 +132,7 @@ public partial class MainWindow
             menu.Items[1].Text = T("Sair");
         }
         UpdateDeviceStatus();
+        RefreshHeadsetVisual();
         try { SurroundStatus.Text = DescribeOutput(); }
         catch (Exception error) { SurroundStatus.Text = error.Message; }
     }

@@ -61,6 +61,7 @@ public partial class MainWindow
         }
 
         VerifyPremiumShell();
+        VerifyHeadsetPreview();
         Navigate("Áudio");
         UpdateLayout();
         if (VolumeSlider.Template.FindName("PART_Track", VolumeSlider) is not System.Windows.Controls.Primitives.Track ||
@@ -80,6 +81,36 @@ public partial class MainWindow
         ApplyPreferences();
         if (PageTitle.Text != "Routes" || RouteHelp.Text.Length == 0)
             throw new InvalidOperationException("Route language resources did not update.");
+    }
+
+    private void VerifyHeadsetPreview()
+    {
+        var headset = HeadsetCatalog.BuiltInModels[0];
+        var palette = HeadsetCatalog.BuiltInColors[0];
+        var originalName = HeadsetName.Text;
+        HeadsetName.Text = headset.Name + " (prévia de teste)";
+        HeadsetModelStatus.Text = "Modelo 3D de teste";
+        HeadsetPlaceholder.Visibility = Visibility.Collapsed;
+        HeadsetVisual.Visibility = Visibility.Visible;
+        HeadsetVisual.ShowModel(headset.Variant, palette);
+        if (!HeadsetVisual.HasModel || HeadsetVisual.PartCount != 5 ||
+            HeadsetGeometry.For(headset.Variant).Values.Any(mesh => !mesh.IsFrozen || mesh.TriangleIndices.Count < 3))
+            throw new InvalidOperationException("The headset scene did not contain frozen, renderable parts.");
+        var yaw = HeadsetVisual.Heading;
+        HeadsetVisual.Orbit(65, 12);
+        if (HeadsetVisual.Heading == yaw) throw new InvalidOperationException("The headset camera did not rotate.");
+        HeadsetVisual.ResetView();
+        if (HeadsetVisual.Heading != yaw) throw new InvalidOperationException("The headset camera did not reset.");
+        var size = new Size(1366, 768);
+        PremiumShell.Measure(size);
+        PremiumShell.Arrange(new Rect(size));
+        CapturePremiumPage(PremiumShell, "headset-h510-3d-preview");
+        HeadsetVisual.Orbit(105, 2);
+        HeadsetVisual.ShowModel(headset.Variant, HeadsetCatalog.BuiltInColors[2]);
+        CapturePremiumPage(PremiumShell, "headset-h510-3d-rotated");
+        HeadsetVisual.ResetView();
+        HeadsetName.Text = originalName;
+        RefreshHeadsetVisual();
     }
 
     private void CapturePremiumPage(FrameworkElement element, string name)

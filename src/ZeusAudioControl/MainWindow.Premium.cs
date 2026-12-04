@@ -72,6 +72,7 @@ public partial class MainWindow
         PaintEqCurve();
         DashboardMixer.Children.Add(BuildMixerPanel(compact: true));
         AddSettingsBackups();
+        InitializeHeadsetVisual();
         FirstRunGuide.Visibility = !_intelligence.SetupGuideDismissed && Environment.GetEnvironmentVariable("ZEUS_UI_SMOKE_PROFILE") is null
             ? Visibility.Visible : Visibility.Collapsed;
 
