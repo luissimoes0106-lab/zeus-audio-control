@@ -1,0 +1,139 @@
+name: Publish ZEUS Beta 0.8
+on:
+  push:
+    branches: ['release/beta-0.8-public']
+    paths: ['.github/workflows/publish-beta-0.8.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zeus-public-beta-0.8
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ZeusAudioControl-win-x64
+          path: dist
+          run-id: 47029764990
+          github-token: ${{ github.token }}
+      - name: Publish the validated installer and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TARGET: f0e59366736732f11a2754525191e1cfbb461b69
+          TAG: v0.8.0-beta
+          INSTALLER: ZEUS-Audio-Control-Beta-0.8-Setup-x64.exe
+          EXPECTED_SHA: 10a2d3d080db82dcfbf8b16c2e4ffb8985f26383ae6399cb6356302339f3623a
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          mkdir -p public
+          cp "$INSTALLER" public/
+          printf '%s  %s\n' "$EXPECTED_SHA" "$INSTALLER" > public/SHA256SUMS.txt
+          grep -Fx "$EXPECTED_SHA  $INSTALLER" SHA256SUMS.txt
+          (cd public && sha256sum -c SHA256SUMS.txt)
+
+          if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
+            echo "A release already exists for $TAG. Stopping without replacing it."
+            exit 1
+          fi
+          if gh api "repos/$REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "The tag $TAG already exists. Stopping without modifying it."
+            exit 1
+          fi
+
+          cat > release-notes.md <<'NOTES'
+          Pré-release pública do ZEUS Audio Control para Windows x64.
+
+          - Interface WPF atualizada, com Dashboard, mixer, Smart Voice e biblioteca de perfis.
+          - Compatibilidade de perfis e configurações da Beta 0.7.3 validada no fluxo Windows.
+          - No ZEUS instalado, abra a verificação de atualizações para baixar e conferir o instalador. Execute-o com o ZEUS fechado.
+          - O monitoramento de bateria do H510-PRO Wireless permanece indisponível. A validação completa de hardware e fidelidade visual continua aberta.
+
+          [Guia de atualização e rollback](https://github.com/luissimoes0106-lab/zeus-audio-control/blob/f0e59366736732f11a2754525191e1cfbb461b69/docs/BETA-0.8.md) · [Build validado](https://github.com/luissimoes0106-lab/zeus-audio-control/actions/runs/47029764990)
+          NOTES
+
+          gh release create "$TAG" "public/$INSTALLER" public/SHA256SUMS.txt --repo "$REPOSITORY" \
+            --target "$TARGET" --draft --prerelease --title "ZEUS Audio Control Beta 0.8" --notes-file release-notes.md
+          gh release view "$TAG" --repo "$REPOSITORY" --json isDraft,isPrerelease,targetCommitish,assets \
+            --jq 'select(.isDraft and .isPrerelease) | .targetCommitish + "\n" + ([.assets[].name] | sort | join("\n"))' > draft.txt
+          printf '%s\nSHA256SUMS.txt\n%s\n' "$TARGET" "$INSTALLER" > expected.txt
+          diff -u expected.txt draft.txt
+          gh release edit "$TAG" --repo "$REPOSITORY" --draft=false --prerelease --latest=false
+          test "$(gh api "repos/$REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')" = "$TARGET"
+          gh release view "$TAG" --repo "$REPOSITORY" --json isDraft,isPrerelease,url,assets
+
+  updater:
+    needs: publish
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable-executable
+          path: previous
+          run-id: 45722452043
+          github-token: ${{ github.token }}
+      - name: Discover and verify Beta 0.8 in the original 0.7.3 application
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+          $legacy = Get-Item -LiteralPath previous/ZeusAudioControl.exe
+          if ($legacy.VersionInfo.ProductVersion -notlike '0.7.3*') { throw 'Wrong test baseline.' }
+          $env:ZEUS_UI_SMOKE_PROFILE = Join-Path $env:RUNNER_TEMP 'zeus-073-update-test'
+          $store = $env:ZEUS_UI_SMOKE_PROFILE
+          $installer = 'ZEUS-Audio-Control-Beta-0.8-Setup-x64.exe'
+          $expectedHash = '10a2d3d080db82dcfbf8b16c2e4ffb8985f26383ae6399cb6356302339f3623a'
+          $process = Start-Process -FilePath $legacy.FullName -WindowStyle Normal -PassThru
+          $byProcess = [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ProcessIdProperty, [int]$process.Id)
+          $root = [System.Windows.Automation.AutomationElement]::RootElement
+          function Wait-Ui([string]$name, [int]$seconds = 25) {
+            $byName = [System.Windows.Automation.PropertyCondition]::new(
+              [System.Windows.Automation.AutomationElement]::NameProperty, $name)
+            $timer = [Diagnostics.Stopwatch]::StartNew()
+            while ($timer.Elapsed.TotalSeconds -lt $seconds) {
+              foreach ($window in $root.FindAll([System.Windows.Automation.TreeScope]::Children, $byProcess)) {
+                if ($window.Current.Name -eq $name) { return $window }
+                $control = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $byName)
+                if ($control) { return $control }
+              }
+              if ($process.HasExited) { throw "Beta 0.7.3 exited while waiting for $name." }
+              Start-Sleep -Milliseconds 250
+            }
+            throw "The update client did not show: $name"
+          }
+          function Invoke-ClientButton($control) {
+            $control.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+          }
+          try {
+            Invoke-ClientButton (Wait-Ui 'Sobre o ZEUS')
+            Invoke-ClientButton (Wait-Ui 'Verificar atualizações')
+            $null = Wait-Ui 'Versão disponível: v0.8.0-beta' 45
+            Write-Host 'Beta 0.7.3 detected v0.8.0-beta in the application.'
+            Invoke-ClientButton (Wait-Ui 'Baixar e verificar instalador')
+            $null = Wait-Ui 'Instalador verificado. Feche o ZEUS antes de executá-lo.' 120
+            $downloads = @(Get-ChildItem -LiteralPath (Join-Path $store 'Updates') -Filter $installer -File -Recurse)
+            if ($downloads.Count -ne 1) { throw 'Expected exactly one installer downloaded by the client.' }
+            if ((Get-FileHash -LiteralPath $downloads[0].FullName -Algorithm SHA256).Hash -ne $expectedHash) {
+              throw 'The installer downloaded by the client has a different SHA-256.'
+            }
+            Write-Host 'Original Beta 0.7.3 application downloaded and verified the public Beta 0.8 installer. Installer was not executed.'
+          }
+          finally {
+            if (!$process.HasExited) { Stop-Process -Id $process.Id }
+          }
