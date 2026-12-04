@@ -9,7 +9,7 @@ namespace ZeusAudioControl;
 
 public sealed class HeadsetView3D : Grid
 {
-    private readonly OrthographicCamera _camera = new(new Point3D(0, .12, 8), new Vector3D(0, 0, -1), new Vector3D(0, 1, 0), 4.45);
+    private readonly OrthographicCamera _camera = new(new Point3D(0, .21, 8), new Vector3D(0, 0, -1), new Vector3D(0, 1, 0), 4.45);
     private readonly ModelVisual3D _model = new();
     private readonly AxisAngleRotation3D _yaw = new(new Vector3D(0, 1, 0), -34);
     private readonly AxisAngleRotation3D _pitch = new(new Vector3D(1, 0, 0), -8);
@@ -41,11 +41,18 @@ public sealed class HeadsetView3D : Grid
         viewport.Children.Add(_model);
         Children.Add(viewport);
         IsVisibleChanged += (_, _) => { if (!IsVisible && IsMouseCaptured) ReleaseMouseCapture(); };
-        SizeChanged += (_, _) =>
-        {
-            if (ActualHeight > 0) _camera.Width = Math.Max(4.45, ActualWidth / ActualHeight * 4.02);
-        };
+
     }
+
+    protected override Size ArrangeOverride(Size arrangeSize)
+    {
+        if (arrangeSize.Height > 0)
+            _camera.Width = Math.Max(4.46, arrangeSize.Width / arrangeSize.Height * 4.15);
+        return base.ArrangeOverride(arrangeSize);
+    }
+
+    internal bool IncludesFullHeight =>
+        ActualWidth > 0 && ActualHeight > 0 && _camera.Width * ActualHeight / ActualWidth >= 4.14;
 
     internal bool HasModel => _model.Content is Model3DGroup;
     internal double Heading => _yaw.Angle;

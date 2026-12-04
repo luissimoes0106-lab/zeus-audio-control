@@ -91,6 +91,7 @@ public partial class MainWindow
         HeadsetName.Text = headset.Name + " (prévia de teste)";
         HeadsetModelStatus.Text = "Modelo 3D de teste";
         HeadsetPlaceholder.Visibility = Visibility.Collapsed;
+        HeadsetOrbitHelp.Visibility = Visibility.Visible;
         HeadsetVisual.Visibility = Visibility.Visible;
         HeadsetVisual.ShowModel(headset.Variant, palette);
         if (!HeadsetVisual.HasModel || HeadsetVisual.PartCount != 5 ||
@@ -104,6 +105,7 @@ public partial class MainWindow
         var size = new Size(1366, 768);
         PremiumShell.Measure(size);
         PremiumShell.Arrange(new Rect(size));
+        if (!HeadsetVisual.IncludesFullHeight) throw new InvalidOperationException("The headset viewport clips the top or bottom of the model.");
         CapturePremiumPage(PremiumShell, "headset-h510-3d-preview");
         HeadsetVisual.Orbit(105, 2);
         HeadsetVisual.ShowModel(headset.Variant, HeadsetCatalog.BuiltInColors[2]);
