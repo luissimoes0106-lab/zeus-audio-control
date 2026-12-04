@@ -133,13 +133,17 @@ public partial class MainWindow : Window
             var previousInput = _preferredInput;
             OutputDevices.ItemsSource = null;
             InputDevices.ItemsSource = null;
+            _headsetOutputs = [];
             ReleaseDevices();
             var render = _enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active).ToList();
             _ownedDevices.AddRange(render);
             var capture = _enumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active).ToList();
             _ownedDevices.AddRange(capture);
             RecordEndpointChanges(_ownedDevices);
-            OutputDevices.ItemsSource = render.Select(Choice).ToArray();
+            var outputs = render.Select(Choice).ToArray();
+            _headsetOutputs = outputs.Select(choice => (choice.Device,
+                new HeadsetEndpoint(choice.Device.ID, choice.Device.FriendlyName, choice.Label))).ToArray();
+            OutputDevices.ItemsSource = outputs;
             InputDevices.ItemsSource = capture.Select(Choice).ToArray();
             UpdateRouteChoices(capture, render, routeInput, routeOutput);
             _signature = string.Join("|", render.Concat(capture).Select(d => d.ID).OrderBy(id => id));
@@ -301,10 +305,16 @@ public partial class MainWindow : Window
 
     private void PollAudio()
     {
-        PollRoute();
-        if (_updating || _testCapture is not null || _stereoPlayer is not null) return;
         try
         {
+            var occupied = _updating || _testCapture is not null || _stereoPlayer is not null;
+            if (!occupied && _endpointsChanged)
+            {
+                _endpointsChanged = false;
+                RefreshDevices();
+            }
+            PollRoute();
+            if (occupied) return;
             try
             {
                 var foreground = IsVisible && WindowState != WindowState.Minimized;
@@ -340,9 +350,7 @@ public partial class MainWindow : Window
             UpdateDashboard();
             RefreshPremiumDashboard();
             if (_page == "Áudio" && _ticks % 70 == 0) _diagnosedOutput = null;
-            PollIntelligence();
-            var refresh = _endpointsChanged;
-            _endpointsChanged = false;
+            var refresh = false;
             if (_endpointNotifications is null || _ticks % 140 == 0)
             {
                 var devices = _enumerator.EnumerateAudioEndPoints(DataFlow.All, DeviceState.Active).ToList();
@@ -355,6 +363,13 @@ public partial class MainWindow : Window
                 if (!DashboardVolume.IsMouseCaptureWithin && !VolumeSlider.IsMouseCaptureWithin && !BalanceSlider.IsMouseCaptureWithin) SyncOutput();
                 if (!DashboardMicrophone.IsMouseCaptureWithin && !MicSlider.IsMouseCaptureWithin) SyncInput();
             }
+            PollIntelligence();
+        }
+        catch (System.Runtime.InteropServices.COMException error)
+        {
+            _endpointsChanged = true;
+            MicMeter.Value = 0;
+            Footer.Text = $"Diagnóstico: {error.Message}";
         }
         catch (Exception ex) { MicMeter.Value = 0; Footer.Text = $"Diagnóstico: {ex.Message}"; }
     }

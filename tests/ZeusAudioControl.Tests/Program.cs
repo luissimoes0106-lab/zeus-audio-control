@@ -9,6 +9,7 @@ var tests = new (string, Action)[]
         Check(HeadsetCatalog.Detect("Redragon Zeus Pro Wireless") == HeadsetCatalog.H510);
         Check(HeadsetCatalog.Detect("Generic USB audio 040B:0897") == HeadsetCatalog.Generic);
         Check(HeadsetCatalog.Detect("Redragon H510 USB Gaming Headset") == HeadsetCatalog.Generic);
+        Check(HeadsetCatalog.Detect("H510-PRO USB Gaming Headset") == HeadsetCatalog.H510);
         var speaker = new HeadsetEndpoint("s", "Speakers", "Speakers");
         var h510 = new HeadsetEndpoint("h", "H510-PRO Wireless headset", "H510");
         var state = new HeadsetAppearanceFile();
@@ -37,9 +38,16 @@ var tests = new (string, Action)[]
         {
             var path = Path.Combine(directory, "headsets.json");
             ProfileFile.Write(path, settings);
-            var restored = ProfileFile.Read<HeadsetAppearanceFile>(path);
+            var restored = HeadsetAppearanceFile.Load(path);
             Check(restored.Get("endpoint") == settings.Get("endpoint"));
             Check(restored.Models.Any(model => model.Id == "overear-custom"));
+            var physical = new HeadsetAppearance(Physical: "custom", PhysicalShell: "#111111", PhysicalAccent: "#FEAB22");
+            Check(restored.DisplayColor(physical).Accent == "#FEAB22");
+            Check(restored.DisplayColor(physical with { Preview = "ocean" }).Accent == "#55CCFF");
+            File.WriteAllText(path, """{"ImportedModels":[null]}""");
+            try { HeadsetAppearanceFile.Load(path); }
+            catch (InvalidDataException) { return; }
+            throw new Exception("Corrupt local catalog was accepted.");
         }
         finally { Directory.Delete(directory, true); }
     }),

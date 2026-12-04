@@ -13,25 +13,26 @@ public partial class MainWindow
 {
     private const string DemoHeadsetCatalog = "https://raw.githubusercontent.com/luissimoes0106-lab/zeus-audio-control/feature/h510-dashboard-3d/docs/headset-colors.json";
     private HeadsetAppearanceFile _headsetAppearance = new();
+    private (NAudio.CoreAudioApi.MMDevice Device, HeadsetEndpoint Endpoint)[] _headsetOutputs = [];
     private string HeadsetAppearancePath => Path.Combine(Path.GetDirectoryName(_settingsPath)!, "headsets.json");
 
     private sealed record AppearanceChoice(string Id, string Label);
 
     private HeadsetEndpoint[] HeadsetEndpoints() =>
-        (OutputDevices.ItemsSource as IEnumerable<DeviceChoice> ?? [])
-        .Select(choice => new HeadsetEndpoint(choice.Device.ID, choice.Device.FriendlyName, choice.Label)).ToArray();
+        _headsetOutputs.Select(entry => entry.Endpoint).ToArray();
 
     private HeadsetEndpoint? DisplayedHeadset(IEnumerable<HeadsetEndpoint> endpoints) =>
-        _headsetAppearance.ChooseDisplayEndpoint(endpoints, _output?.ID);
+        _headsetAppearance.ChooseDisplayEndpoint(endpoints,
+            _headsetOutputs.FirstOrDefault(entry => ReferenceEquals(entry.Device, _output)).Endpoint?.Id);
 
     private void InitializeHeadsetVisual()
     {
         try
         {
             if (File.Exists(HeadsetAppearancePath))
-                _headsetAppearance = ProfileFile.Read<HeadsetAppearanceFile>(HeadsetAppearancePath);
+                _headsetAppearance = HeadsetAppearanceFile.Load(HeadsetAppearancePath);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
             Footer.Text = L("Não foi possível ler a aparência do headset.", "Could not load the headset appearance.");
         }
@@ -91,6 +92,8 @@ public partial class MainWindow
         var name = new TextBox { MaxLength = 56 };
         var shell = new TextBox { MaxLength = 7 };
         var accent = new TextBox { MaxLength = 7 };
+        var physicalShell = new TextBox { MaxLength = 7 };
+        var physicalAccent = new TextBox { MaxLength = 7 };
         var previewModel = new HeadsetView3D { Height = 210, Margin = new Thickness(0, 0, 0, 10) };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Secondary") };
         var settings = new StackPanel();
@@ -107,14 +110,10 @@ public partial class MainWindow
         Field(settings, L("Nome no painel (opcional)", "Dashboard name (optional)"), name);
         Field(settings, L("Modelo 3D", "3D model"), model);
         Field(settings, L("Cor do seu headset", "Your headset color"), physical);
+        var customPhysical = ColorRow(physicalShell, physicalAccent);
+        settings.Children.Add(customPhysical);
         Field(settings, L("Cor da visualização", "Preview color"), preview);
-        var custom = new UniformGrid { Columns = 2 };
-        var shellField = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
-        var accentField = new StackPanel();
-        Field(shellField, L("Cor principal (#RRGGBB)", "Shell color (#RRGGBB)"), shell);
-        Field(accentField, L("Cor do detalhe (#RRGGBB)", "Accent color (#RRGGBB)"), accent);
-        custom.Children.Add(shellField);
-        custom.Children.Add(accentField);
+        var custom = ColorRow(shell, accent);
         settings.Children.Add(custom);
 
         var actions = new WrapPanel { Margin = new Thickness(0, 7, 0, 8) };
@@ -123,7 +122,8 @@ public partial class MainWindow
         {
             if (device.SelectedItem is not HeadsetEndpoint selected) return;
             var appearance = CurrentChoice();
-            if (appearance.Preview == "custom" && (!HeadsetCatalog.Hex(appearance.Shell) || !HeadsetCatalog.Hex(appearance.Accent)))
+            if (!HeadsetCatalog.Hex(appearance.Shell) || !HeadsetCatalog.Hex(appearance.Accent) ||
+                !HeadsetCatalog.Hex(appearance.PhysicalShell) || !HeadsetCatalog.Hex(appearance.PhysicalAccent))
             {
                 status.Text = L("Use o formato #RRGGBB nas duas cores personalizadas.", "Use #RRGGBB for both custom colors.");
                 return;
@@ -196,8 +196,7 @@ public partial class MainWindow
 
         device.SelectionChanged += (_, _) => LoadSelection();
         foreach (var box in new[] { model, physical, preview }) box.SelectionChanged += (_, _) => Repaint();
-        shell.TextChanged += (_, _) => Repaint();
-        accent.TextChanged += (_, _) => Repaint();
+        foreach (var field in new[] { shell, accent, physicalShell, physicalAccent }) field.TextChanged += (_, _) => Repaint();
         LoadSelection();
         window.ShowDialog();
 
@@ -207,6 +206,18 @@ public partial class MainWindow
             control.Margin = new Thickness(0, 0, 0, 7);
             AutomationProperties.SetName(control, label);
             parent.Children.Add(control);
+        }
+
+        UniformGrid ColorRow(TextBox shellBox, TextBox accentBox)
+        {
+            var row = new UniformGrid { Columns = 2 };
+            var first = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
+            var second = new StackPanel();
+            Field(first, L("Cor principal (#RRGGBB)", "Shell color (#RRGGBB)"), shellBox);
+            Field(second, L("Cor do detalhe (#RRGGBB)", "Accent color (#RRGGBB)"), accentBox);
+            row.Children.Add(first);
+            row.Children.Add(second);
+            return row;
         }
 
         static string SelectedId(ComboBox box, string fallback) => (box.SelectedItem as AppearanceChoice)?.Id ?? fallback;
@@ -219,14 +230,18 @@ public partial class MainWindow
         }
 
         HeadsetAppearance CurrentChoice() => new(SelectedId(model, "auto"), SelectedId(physical, "factory"),
-            SelectedId(preview, "physical"), shell.Text.Trim().ToUpperInvariant(), accent.Text.Trim().ToUpperInvariant(), name.Text.Trim());
+            SelectedId(preview, "physical"), ReadHex(shell, "#24252B", preview), ReadHex(accent, "#ED173C", preview), name.Text.Trim(),
+            ReadHex(physicalShell, "#24252B", physical), ReadHex(physicalAccent, "#ED173C", physical));
+
+        static string ReadHex(TextBox box, string fallback, ComboBox choice) =>
+            SelectedId(choice, "") != "custom" && !HeadsetCatalog.Hex(box.Text) ? fallback : box.Text.Trim().ToUpperInvariant();
 
         void RefreshChoices(HeadsetAppearance appearance)
         {
             Choices(model, _headsetAppearance.Models.Select(item => new AppearanceChoice(item.Id, item.Name))
                 .Prepend(new("auto", L("Detectar automaticamente", "Detect automatically"))), appearance.Model);
             var colors = _headsetAppearance.Colors.Select(item => new AppearanceChoice(item.Id, item.Name)).ToArray();
-            Choices(physical, colors, appearance.Physical);
+            Choices(physical, colors.Append(new("custom", L("Cor personalizada", "Custom color"))), appearance.Physical);
             Choices(preview, colors.Prepend(new("physical", L("Usar a cor do meu headset", "Use my headset color")))
                 .Append(new("custom", L("Cor personalizada", "Custom color"))), appearance.Preview);
         }
@@ -238,6 +253,8 @@ public partial class MainWindow
             name.Text = appearance.Name;
             shell.Text = appearance.Shell;
             accent.Text = appearance.Accent;
+            physicalShell.Text = appearance.PhysicalShell;
+            physicalAccent.Text = appearance.PhysicalAccent;
             RefreshChoices(appearance);
             previewModel.ResetView();
             Repaint();
@@ -247,6 +264,7 @@ public partial class MainWindow
         {
             if (device.SelectedItem is not HeadsetEndpoint selected) return;
             var appearance = CurrentChoice();
+            customPhysical.Visibility = appearance.Physical == "custom" ? Visibility.Visible : Visibility.Collapsed;
             custom.Visibility = appearance.Preview == "custom" ? Visibility.Visible : Visibility.Collapsed;
             var chosen = _headsetAppearance.DisplayModel(appearance, selected.Name);
             previewModel.ShowModel(chosen.Variant, _headsetAppearance.DisplayColor(appearance));

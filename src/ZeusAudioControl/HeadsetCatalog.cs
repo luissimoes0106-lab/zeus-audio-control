@@ -10,7 +10,8 @@ internal sealed record HeadsetColor(string Id, string Name, string Shell, string
 internal sealed record HeadsetModel(string Id, string Name, string Variant);
 internal sealed record HeadsetAppearance(
     string Model = "auto", string Physical = "factory", string Preview = "physical",
-    string Shell = "#24252B", string Accent = "#ED173C", string Name = "");
+    string Shell = "#24252B", string Accent = "#ED173C", string Name = "",
+    string PhysicalShell = "#24252B", string PhysicalAccent = "#ED173C");
 
 internal sealed record HeadsetAppearanceFile(
     HeadsetColor[]? ImportedColors = null, HeadsetModel[]? ImportedModels = null,
@@ -18,6 +19,21 @@ internal sealed record HeadsetAppearanceFile(
 {
     [JsonIgnore] public IEnumerable<HeadsetColor> Colors => HeadsetCatalog.BuiltInColors.Concat(ImportedColors ?? []);
     [JsonIgnore] public IEnumerable<HeadsetModel> Models => HeadsetCatalog.BuiltInModels.Concat(ImportedModels ?? []);
+
+    public static HeadsetAppearanceFile Load(string path)
+    {
+        var state = ProfileFile.Read<HeadsetAppearanceFile>(path);
+        var catalog = HeadsetCatalog.Validate(state.ImportedColors ?? [], state.ImportedModels ?? []);
+        if (state.Devices is { Count: > 48 } || state.Devices?.Any(pair =>
+            pair.Key is not { Length: > 0 and <= 512 } || !IsValid(pair.Value)) == true)
+            throw new InvalidDataException("O arquivo de aparência contém personalizações inválidas.");
+        return state with { ImportedColors = catalog.Colors, ImportedModels = catalog.Models };
+    }
+
+    private static bool IsValid(HeadsetAppearance? appearance) => appearance is
+        { Model.Length: > 0 and <= 36, Physical.Length: > 0 and <= 36, Preview.Length: > 0 and <= 36, Name.Length: <= 56 } &&
+        HeadsetCatalog.Hex(appearance.Shell) && HeadsetCatalog.Hex(appearance.Accent) &&
+        HeadsetCatalog.Hex(appearance.PhysicalShell) && HeadsetCatalog.Hex(appearance.PhysicalAccent);
 
     public HeadsetAppearance Get(string? device) =>
         device is not null && Devices?.GetValueOrDefault(device) is { } appearance ? appearance : new();
@@ -33,6 +49,7 @@ internal sealed record HeadsetAppearanceFile(
 
     public HeadsetAppearanceFile WithDevice(string device, HeadsetAppearance appearance)
     {
+        if (!IsValid(appearance)) throw new InvalidDataException("A aparência do headset é inválida.");
         var preferences = new Dictionary<string, HeadsetAppearance>(Devices ?? []);
         if (!preferences.ContainsKey(device) && preferences.Count >= 48)
             throw new InvalidDataException("O limite de dispositivos personalizados foi atingido.");
@@ -51,6 +68,9 @@ internal sealed record HeadsetAppearanceFile(
 
     public HeadsetColor DisplayColor(HeadsetAppearance preference)
     {
+        if (preference.Preview == "physical" && preference.Physical == "custom" &&
+            HeadsetCatalog.Hex(preference.PhysicalShell) && HeadsetCatalog.Hex(preference.PhysicalAccent))
+            return new("custom", "Hex", preference.PhysicalShell, preference.PhysicalAccent);
         if (preference.Preview == "custom" && HeadsetCatalog.Hex(preference.Shell) && HeadsetCatalog.Hex(preference.Accent))
             return new("custom", "Hex", preference.Shell, preference.Accent);
         var id = preference.Preview == "physical" ? preference.Physical : preference.Preview;
@@ -87,7 +107,7 @@ internal sealed record HeadsetCatalog(HeadsetColor[] Colors, HeadsetModel[] Mode
     ];
 
     private static readonly Regex H510Name = new(
-        @"\b(?:h510[\s-]*pro|zeus[\s-]*pro)\b.*\bwireless\b|\bwireless\b.*\b(?:h510[\s-]*pro|zeus[\s-]*pro)\b",
+        @"\bh510[\s-]*pro\b|\bzeus[\s-]*pro\b.*\bwireless\b|\bwireless\b.*\bzeus[\s-]*pro\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     public static string Detect(string name) => H510Name.IsMatch(name.Replace("sem fio", "wireless", StringComparison.OrdinalIgnoreCase)) ? H510 : Generic;
@@ -127,6 +147,12 @@ internal sealed record HeadsetCatalog(HeadsetColor[] Colors, HeadsetModel[] Mode
 
         var colors = manifest.Colors ?? [];
         var models = manifest.Models ?? [];
+        if (colors.Length + models.Length == 0) throw new InvalidDataException("O catálogo está vazio.");
+        return Validate(colors, models);
+    }
+
+    internal static HeadsetCatalog Validate(HeadsetColor[] colors, HeadsetModel[] models)
+    {
         var reservedColors = BuiltInColors.Select(color => color.Id).Concat(["physical", "custom"]).ToHashSet();
         var reservedModels = BuiltInModels.Select(model => model.Id).Append("auto").ToHashSet();
         if (colors.Length > MaximumEntries || models.Length > MaximumEntries ||
@@ -135,7 +161,6 @@ internal sealed record HeadsetCatalog(HeadsetColor[] Colors, HeadsetModel[] Mode
             models.Any(model => model is null || !ValidId(model.Id) || !reservedModels.Add(model.Id) ||
                 !ValidName(model.Name) || model.Variant is not (H510 or Generic)))
             throw new InvalidDataException("O catálogo contém identificadores, nomes, cores ou modelos inválidos.");
-        if (colors.Length + models.Length == 0) throw new InvalidDataException("O catálogo está vazio.");
         return new(colors.Select(color => color with
         {
             Name = color.Name.Trim(), Shell = color.Shell.ToUpperInvariant(), Accent = color.Accent.ToUpperInvariant()

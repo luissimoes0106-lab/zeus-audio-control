@@ -4,7 +4,7 @@
 
 1. Conecte o receptor do Redragon H510-PRO Wireless. Quando o Windows disponibilizar a saída de áudio, o Dashboard associa o nome do dispositivo ao modelo 3D incluído. Isso não muda a saída selecionada nem confirma o pareamento sem fio enquanto o receptor mantém o endpoint ativo.
 2. Arraste o modelo para girar. Com o foco no modelo, as setas giram a visualização e Home centraliza.
-3. Em **Personalizar headset**, selecione o dispositivo, indique seu modelo e a cor que ele tem. Escolha separadamente como quer vê-lo no Dashboard. **Cor personalizada** aceita cor principal e detalhe no formato `#RRGGBB`. O nome opcional só aparece no cartão visual.
+3. Em **Personalizar headset**, selecione o dispositivo, indique seu modelo e a cor que ele tem. Escolha separadamente como quer vê-lo no Dashboard. **Cor personalizada** aceita cor principal e detalhe para cada uma dessas escolhas no formato `#RRGGBB`. O nome opcional só aparece no cartão visual.
 4. Headsets sem geometria conhecida usam uma representação genérica. Importar um nome de outro modelo adiciona uma identificação visual que pode usar a geometria genérica. As opções do catálogo são paletas de visualização, independentemente das variantes de fábrica.
 
 A geometria do H510-PRO é uma representação original feita com base nas proporções e nos detalhes visíveis no [manual e nas imagens oficiais da Redragon](https://www.redragon.com.br/zeus-pro). A renderização usa o WPF e não roda uma animação em segundo plano. A seleção visual não envia comandos de RGB ao fone.
