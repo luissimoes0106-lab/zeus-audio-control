@@ -68,6 +68,22 @@ public partial class MainWindow
             RouteNormalizer.IsChecked = active.SmartVolume;
             RouteCompressor.IsChecked = active.Compressor;
         }
+        else if (_session.Route(SelectedRouteKind) is { } saved && saved.Input is not null && saved.Output is not null)
+        {
+            // Passo 4: trocar de tipo nao apaga a combinacao salva daquele
+            // tipo; ela volta selecionada, com a confirmacao somente se for
+            // exatamente a combinacao ja confirmada.
+            var decision = Persistence.DecideRouteRestore(saved,
+                RouteInput.Items.OfType<DeviceChoice>().Select(choice => IdentityOf(choice.Device)!).ToArray(),
+                RouteOutput.Items.OfType<DeviceChoice>().Select(choice => IdentityOf(choice.Device)!).ToArray(),
+                _routes.Values.Select(route => route.Endpoints).ToArray());
+            ShowRouteSelection(saved, decision);
+            UpdateRouteLabels();
+            // Gravar ja: a selecao do tipo anterior nao pode se perder numa
+            // troca rapida de tipo dentro da janela do debounce.
+            if (_persistenceReady) SaveSession(); else MarkSessionDirty();
+            return;
+        }
         else
         {
             RouteInput.SelectedItem = null;
@@ -76,6 +92,7 @@ public partial class MainWindow
         }
         RouteConfirm.IsChecked = false;
         UpdateRouteLabels();
+        MarkSessionDirty();
     }
 
     private void UpdateRouteLabels()
@@ -129,8 +146,18 @@ public partial class MainWindow
             RouteStatus.Text = L("Selecione e confirme os dois endpoints.", "Select and confirm both endpoints.");
             return;
         }
+        await StartRouteCore(SelectedRouteKind, input, output,
+            RouteLowLatency.IsChecked == true, RouteCompressor.IsChecked == true,
+            RouteNormalizer.IsChecked == true, MonitorOriginal.IsChecked == true);
+    }
 
-        var kind = (RouteKind)RouteMode.SelectedIndex;
+    // Nucleo unico de inicio de rota: clique manual, restauracao automatica
+    // (Passo 4, mesma combinacao ja confirmada) e troca cabo/wireless passam
+    // pelas mesmas checagens, incluindo RouteSafety (nunca fecha ciclo).
+    private async Task StartRouteCore(RouteKind kind, MMDevice input, MMDevice output,
+        bool lowLatency, bool compressor, bool smartVolume, bool monitorOriginal)
+    {
+        if (_routes.ContainsKey(kind)) return;
         try
         {
             if (kind == RouteKind.Headphones)
@@ -138,34 +165,44 @@ public partial class MainWindow
                 var formFactor = Convert.ToInt32(ReadEndpointProperty(output, PropertyKeys.PKEY_AudioEndpoint_FormFactor));
                 if (formFactor is not (3 or 5))
                 {
-                    RouteStatus.Text = L("A escuta exige uma saída que o Windows identifique como fones ou headset.",
-                        "Monitoring requires an output that Windows identifies as headphones or a headset.");
+                    if (SelectedRouteKind == kind)
+                        RouteStatus.Text = L("A escuta exige uma saída que o Windows identifique como fones ou headset.",
+                            "Monitoring requires an output that Windows identifies as headphones or a headset.");
                     return;
                 }
             }
         }
         catch (Exception error)
         {
-            RouteStatus.Text = error.Message;
+            if (SelectedRouteKind == kind) RouteStatus.Text = error.Message;
             return;
         }
 
         var endpoints = new RouteEndpoints(kind, input.ID, output.ID, ContainerId(input), ContainerId(output));
         if (!RouteSafety.CanStart(endpoints, _routes.Values.Select(active => active.Endpoints)))
         {
-            RouteStatus.Text = L("Rota bloqueada: endpoints duplicados, cabo compartilhado ou topologia desconhecida.",
-                "Route blocked: duplicate endpoints, shared cable, or unknown topology.");
+            if (SelectedRouteKind == kind)
+                RouteStatus.Text = L("Rota bloqueada: endpoints duplicados, cabo compartilhado ou topologia desconhecida.",
+                    "Route blocked: duplicate endpoints, shared cable, or unknown topology.");
+            _pendingRoutes[kind] = new RouteRestoreDecision(RouteRestoreAction.BlockedUnsafe,
+                IdentityOf(input), IdentityOf(output), "unsafe-topology");
+            UpdatePersistenceStatus();
             return;
         }
 
-        var route = new AudioRoute(RouteLowLatency.IsChecked == true ? 25 : 40);
+        _userStoppedRoutes.Remove(kind);
+        _pendingRoutes.Remove(kind);
+        var route = new AudioRoute(lowLatency ? 25 : 40);
         route.SetProtection(_intelligence.HearingLimit);
-        var active = new ActiveRoute(route, endpoints, CurrentStudio(), RouteCompressor.IsChecked == true,
-            RouteNormalizer.IsChecked == true);
+        var active = new ActiveRoute(route, endpoints, CurrentStudio(), compressor, smartVolume);
         _routes.Add(kind, active);
-        SetRouteControls(true);
-        RouteStatus.Text = L("Abrindo endpoints…", "Opening endpoints…");
-        route.SetBypass(MonitorOriginal.IsChecked == true);
+        if (SelectedRouteKind == kind)
+        {
+            SetRouteControls(true);
+            RouteStatus.Text = L("Abrindo endpoints…", "Opening endpoints…");
+        }
+        route.SetBypass(monitorOriginal);
+        MarkSessionDirty();
         try
         {
             await route.Run(endpoints.Input, endpoints.Output, kind, EqFrequencies, PlaybackGains(),
@@ -174,6 +211,8 @@ public partial class MainWindow
                 {
                     if (_closing || !_routes.TryGetValue(kind, out var current) || current != active) return;
                     active.Running = true;
+                    if (kind == RouteKind.Microphone) _micRouteStartedAt = DateTimeOffset.UtcNow;
+                    MarkSessionDirty();
                     if (SelectedRouteKind == kind) RouteStatus.Text = L("Rota ativa", "Route active");
                     UpdatePlaybackEq();
                     PollForeground();
@@ -195,21 +234,30 @@ public partial class MainWindow
         }
         finally
         {
-            _routes.Remove(kind);
+            // Remover somente esta rota: uma substituta (troca cabo/wireless)
+            // pode ja ocupar o mesmo tipo.
+            if (_routes.TryGetValue(kind, out var current) && current == active)
+                _routes.Remove(kind);
             if (kind == RouteKind.Microphone) { _voiceRevision++; _activeVoicePreset = null; }
             if (!_closing) RefreshVoiceRoutes();
             if (!_closing) PollForeground();
             if (!_closing)
             {
-                if (SelectedRouteKind == kind)
+                if (SelectedRouteKind == kind && !_routes.ContainsKey(kind))
                 {
                     SetRouteControls(false);
-                    RouteConfirm.IsChecked = false;
+                    // Passo 4: nao desmarcar a confirmacao de uma combinacao
+                    // que continua a mesma; ela e o que permite religar
+                    // sozinho. Combinacao diferente desmarca na selecao.
                     RouteMetrics.Text = SaturationStatus.Text = "";
                     DryWave.Points = new PointCollection();
                     WetWave.Points = new PointCollection();
                     SpectrumLine.Points = new PointCollection();
                 }
+                // Se nao foi o usuario que parou (erro, endpoint sumiu), a
+                // intencao WasActive fica salva e a rota religa quando o
+                // endpoint voltar. Fechar o app tambem preserva a intencao.
+                MarkSessionDirty();
                 UpdateDashboard();
             }
         }
@@ -234,7 +282,15 @@ public partial class MainWindow
         RouteStop.IsEnabled = active;
     }
 
-    private void StopRoute_Click(object sender, RoutedEventArgs e) => SelectedRoute?.Audio.Stop();
+    private void StopRoute_Click(object sender, RoutedEventArgs e)
+    {
+        // Parar na mao e intencao do usuario: nao religar sozinho depois.
+        _userStoppedRoutes.Add(SelectedRouteKind);
+        _pendingRoutes.Remove(SelectedRouteKind);
+        SelectedRoute?.Audio.Stop();
+        MarkSessionDirty();
+        UpdatePersistenceStatus();
+    }
     private void MonitorOriginal_Click(object sender, RoutedEventArgs e)
     {
         _routes.GetValueOrDefault(RouteKind.Headphones)?.Audio.SetBypass(MonitorOriginal.IsChecked == true);
@@ -297,7 +353,9 @@ public partial class MainWindow
                 effects += " · Voice Shield";
         }
         var gaming = _gamingManualEq is not null ? " · Gaming (manual)" : _gamingDetectedName is { } game ? $" · Gaming ({game})" : "";
-        OverviewFilters.Text = $"{scope} · {effects}{gaming}";
+        var home = _homeMode == HomeMode.None ? "" : $" · {L("Modo", "Mode")} {HomeModeName(_homeMode)}";
+        OverviewFilters.Text = $"{scope} · {effects}{gaming}{home}";
+        UpdateHomeModeStatus();
     }
 
     private void PollRoute()
@@ -309,7 +367,10 @@ public partial class MainWindow
         var equalizer = _page == "Áudio" && foreground && EqCurve.IsVisible;
         var dashboard = _page == "Visão geral" && foreground;
         foreach (var active in _routes.Values)
-            active.Audio.SetTelemetry(visible && active == selected || smart && active.Endpoints.Kind == RouteKind.Microphone || equalizer && active.Endpoints.Kind == RouteKind.Playback ||
+            // Microfone sempre com telemetria: o alerta de silencio (Passo 4)
+            // precisa do ultimo sinal mesmo com a janela em segundo plano.
+            active.Audio.SetTelemetry(active.Endpoints.Kind == RouteKind.Microphone ||
+                visible && active == selected || smart && active.Endpoints.Kind == RouteKind.Microphone || equalizer && active.Endpoints.Kind == RouteKind.Playback ||
                 dashboard && active.Endpoints.Kind is RouteKind.Playback or RouteKind.Microphone);
         if (dashboard)
         {

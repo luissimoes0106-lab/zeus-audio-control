@@ -36,7 +36,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        ProtectSavedDataBeforeHomeModes();
         MigrateEarlierSettings();
+        SeedFirstRunDefaults();
         StartIntelligence();
         RouteLowLatency.IsChecked = _intelligence.GamingLowLatency;
         SetupEq();
@@ -44,19 +46,26 @@ public partial class MainWindow : Window
             slider.ValueChanged += (_, _) =>
             {
                 if (!_applyingEq) _eqProfile = "custom";
+                MarkSessionDirty();
                 UpdatePlaybackEq();
                 PaintEqCurve();
                 UpdateDashboard();
             };
         foreach (var slider in new[] { TestGain, GateThreshold, GateAttack, GateHold, GateRelease,
             CompressorThreshold, CompressorRatio, Presence, NoiseReduction, VoiceLimiter })
-            slider.ValueChanged += (_, _) => { if (!_applyingStudio) { _voiceProfile = "custom"; RefreshVoiceRoutes(); } UpdateDashboard(); };
+            slider.ValueChanged += (_, _) => { if (!_applyingStudio) { _voiceProfile = "custom"; RefreshVoiceRoutes(); } MarkSessionDirty(); UpdateDashboard(); };
         foreach (var box in new[] { StudioEnabled, GateEnabled, HighPass, CompressorEnabled, GamingVoiceAgc, VoiceShield })
-            box.Click += (_, _) => { _voiceProfile = "custom"; RefreshVoiceRoutes(); UpdateDashboard(); };
-        RouteInput.SelectionChanged += (_, _) => RouteConfirm.IsChecked = false;
-        RouteOutput.SelectionChanged += (_, _) => RouteConfirm.IsChecked = false;
+            box.Click += (_, _) => { _voiceProfile = "custom"; RefreshVoiceRoutes(); MarkSessionDirty(); UpdateDashboard(); };
+        RouteInput.SelectionChanged += (_, _) => { RouteConfirm.IsChecked = false; MarkSessionDirty(); };
+        RouteOutput.SelectionChanged += (_, _) => { RouteConfirm.IsChecked = false; MarkSessionDirty(); };
+        RouteConfirm.Click += (_, _) => MarkSessionDirty();
+        RouteLowLatency.Click += (_, _) => MarkSessionDirty();
+        RouteCompressor.Click += (_, _) => MarkSessionDirty();
+        RouteNormalizer.Click += (_, _) => MarkSessionDirty();
+        MonitorOriginal.Click += (_, _) => MarkSessionDirty();
         SetupTray();
         LoadAliases();
+        LoadPersistedSession();
         RefreshDevices();
         RestoreSelection();
         RestoreStudio();
@@ -65,6 +74,8 @@ public partial class MainWindow : Window
         ApplyPreferences();
         BuildManagedPages();
         InitializePremiumPages();
+        RestorePersistedSession();
+        if (_seededFirstRun) PrepareSeededFirstRunRoute();
         _timer.Tick += (_, _) => PollAudio();
         _timer.Start();
         SystemEvents.SessionEnding += OnSessionEnding;
@@ -73,6 +84,9 @@ public partial class MainWindow : Window
             SystemEvents.SessionEnding -= OnSessionEnding;
             _closing = true;
             _timer.Stop();
+            // Passo 4: gravar a sessao com as rotas ainda registradas, para
+            // a intencao WasActive sobreviver ao fechamento/reboot.
+            SaveSession();
             foreach (var active in _routes.Values) active.Audio.Stop();
             PersistIfChanged();
             if (_intelligenceDirty) SaveIntelligence();
@@ -157,6 +171,7 @@ public partial class MainWindow : Window
         SyncInput();
         ShowAliases();
         UpdateDashboard();
+        ApplyHeadsetTransport();
     }
 
     private void UpdateDeviceStatus()
@@ -174,6 +189,7 @@ public partial class MainWindow : Window
         if (_updating) return;
         _output = Selected(OutputDevices);
         _preferredOutput = _output?.ID;
+        MarkSessionDirty();
         RestoreEndpoint(_output, true);
         SyncOutput();
         ShowAliases();
@@ -185,6 +201,7 @@ public partial class MainWindow : Window
         if (_updating) return;
         _input = Selected(InputDevices);
         _preferredInput = _input?.ID;
+        MarkSessionDirty();
         RestoreEndpoint(_input, false);
         SyncInput();
         ShowAliases();
@@ -300,6 +317,7 @@ public partial class MainWindow : Window
     private void PollAudio()
     {
         PollRoute();
+        PollPersistence();
         if (_updating || _testCapture is not null || _stereoPlayer is not null) return;
         try
         {
@@ -316,6 +334,8 @@ public partial class MainWindow : Window
                 var db = 20 * Math.Log10(Math.Max(0.000001, peak));
                 MicMeter.Value = Math.Clamp((db + 60) / 60 * 100, 0, 100);
                 PeakDb.Text = _english ? $"Peak: {db:0.0} dBFS" : $"Pico: {db:0.0} dBFS";
+                if (_homeMicMeter is not null) _homeMicMeter.Value = MicMeter.Value;
+                if (_homeMicPeak is not null) _homeMicPeak.Text = PeakDb.Text;
             }
             catch (System.Runtime.InteropServices.COMException)
             {
@@ -423,14 +443,19 @@ public partial class MainWindow : Window
     private void Preset_Click(object sender, RoutedEventArgs e)
     {
         var tag = (sender as Button)?.Tag as string ?? "studio";
-        _voiceProfile = tag;
-        ApplyStudio(tag switch
+        var target = tag switch
         {
             "communication" => new StudioProfile(6, true, true, true, -38, true, 3, 60, 4, 65, 155, -20, 4),
             "gaming" => GamingVoiceProfile,
             "record" => new StudioProfile(3, true, true, false, -50, true, 1, 25, 8, 0, 190, -15, 2.5),
             _ => new StudioProfile(6, true, true, true, -45, true, 2, 40, 5, 55, 150, -18, 3)
-        });
+        };
+        if (_voiceProfile == "custom" && CurrentStudio() != target &&
+            !ConfirmReplaceCustomSettings(L("este preset de voz", "this voice preset")))
+            return;
+        _voiceProfile = tag;
+        ApplyStudio(target);
+        MarkSessionDirty();
         UpdateDashboard();
         StudioStatus.Text = L("Perfil de voz aplicado. A automação Smart Voice tem prioridade quando ativa.", "Voice profile applied. Smart Voice automation takes priority when active.");
     }
@@ -498,6 +523,64 @@ public partial class MainWindow : Window
     private string PreferencesPath => Path.Combine(Path.GetDirectoryName(_settingsPath)!, "preferences.json");
     private Preferences CurrentPreferences() => new(TrayToggle.IsChecked == true, AdvancedToggle.IsChecked == true, EnglishToggle.IsChecked == true, _eqProfile, _voiceProfile);
 
+    // Passo 1 (Proteção): na primeira abertura da versão com tela de modos,
+    // copia perfis/ajustes salvos para Backups/pre-home-modes-v1 antes de
+    // qualquer migração. Idempotente e somente leitura sobre os originais;
+    // uma falha aqui nunca impede o app de abrir nem altera dados salvos.
+    private void ProtectSavedDataBeforeHomeModes()
+    {
+        if (Environment.GetEnvironmentVariable("ZEUS_UI_SMOKE_PROFILE") is not null) return;
+        try
+        {
+            var directory = Path.GetDirectoryName(_settingsPath)!;
+            var parent = Path.GetDirectoryName(directory);
+            var legacy = parent is null
+                ? Array.Empty<string>()
+                : new[] { Path.Combine(parent, "Beta05"), parent };
+            DataProtection.EnsureFirstOpenBackup(directory, legacy);
+        }
+        catch (Exception error) { Footer.Text = error.Message; }
+    }
+
+    private bool _seededFirstRun;
+
+    // Usuário novo abre já configurado com a EQ/voz de referência e os
+    // perfis salvos (ver FirstRunSeed). Quem já tem qualquer dado salvo —
+    // inclusive nas pastas legadas — não é tocado. Falha aqui nunca impede
+    // o app de abrir.
+    private void SeedFirstRunDefaults()
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(_settingsPath)!;
+            var parent = Path.GetDirectoryName(directory);
+            var legacy = Environment.GetEnvironmentVariable("ZEUS_UI_SMOKE_PROFILE") is not null || parent is null
+                ? Array.Empty<string>()
+                : new[] { Path.Combine(parent, "Beta05"), parent };
+            _seededFirstRun = FirstRunSeed.EnsureSeed(directory, legacy);
+        }
+        catch (Exception error) { Footer.Text = error.Message; }
+    }
+
+    // Primeira abertura semeada: rota microfone do headset -> CABLE Input
+    // pré-selecionada e pronta para confirmar (a confirmação de segurança
+    // existente continua obrigatória — nada é iniciado sem o usuário
+    // confirmar os endpoints). Depois de confirmada uma vez, a
+    // persistência religa a rota sozinha nos próximos boots.
+    private void PrepareSeededFirstRunRoute()
+    {
+        try
+        {
+            var note = PrepareMicrophoneRoute();
+            _homeModeNote = L(
+                $"ZEUS já veio configurado: perfil favorito “{FirstRunSeed.FavoriteProfileTitle}”, EQ e Smart Voice de referência aplicados. {note} No Discord/CS2, escolhe CABLE Output como entrada (no Discord, perfil Estúdio).",
+                $"ZEUS came preconfigured: favorite profile “{FirstRunSeed.FavoriteProfileTitle}”, reference EQ and Smart Voice applied. {note} In Discord/CS2, pick CABLE Output as input (Discord: Studio profile).");
+            Footer.Text = _homeModeNote;
+            UpdateDashboard();
+        }
+        catch (Exception error) { Footer.Text = error.Message; }
+    }
+
     private void MigrateEarlierSettings()
     {
         if (Environment.GetEnvironmentVariable("ZEUS_UI_SMOKE_PROFILE") is not null) return;
@@ -550,13 +633,23 @@ public partial class MainWindow : Window
             var eq = CurrentEq();
             var studio = CurrentStudio();
             string?[] ids = [_preferredOutput ?? _output?.ID, _preferredInput ?? _input?.ID];
-            var snapshot = System.Text.Json.JsonSerializer.Serialize(new { preferences, eq, studio, ids });
+            var session = CaptureSessionState();
+            // SavedAtUtc fora da comparacao: so muda quando algo real muda.
+            var snapshot = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                preferences, eq, studio, ids,
+                session = session with { SavedAtUtc = DateTimeOffset.MinValue }
+            });
             if (snapshot == _savedSettings) return;
             ProfileFile.Write(PreferencesPath, preferences);
             ProfileFile.Write(StudioPath, studio);
             ProfileFile.Write(EqPath, eq);
             ProfileFile.Write(_settingsPath, ids);
+            ProfileFile.Write(SessionPath, session);
+            _session = session;
+            _lastSavedAt = session.SavedAtUtc;
             _savedSettings = snapshot;
+            UpdatePersistenceStatus();
         }
         catch (Exception ex) { Footer.Text = ex.Message; }
     }
@@ -886,7 +979,16 @@ public partial class MainWindow : Window
             "movie" => [4, 3, 2, 0, 0, 2, 2, 1, 0, 0],
             _ => new double[10]
         };
-        ApplyEq(preset is "fps" or "immersive" ? GamingRules.Preset(preset) : gains.Concat(new double[4]).ToArray());
+        var target = preset is "fps" or "immersive" ? GamingRules.Preset(preset) : gains.Concat(new double[4]).ToArray();
+        if (_eqProfile == "custom" && !CurrentEq().SequenceEqual(target) &&
+            !ConfirmReplaceCustomSettings(L("este preset de EQ", "this EQ preset")))
+        {
+            _eqProfile = "custom";
+            UpdateDashboard();
+            return;
+        }
+        ApplyEq(target);
+        MarkSessionDirty();
     }
 
     private void StopEq()
@@ -909,7 +1011,7 @@ public partial class MainWindow : Window
         _playbackEq?.SetGains(gains, BassBoost.Value);
         if (routeEq is not null)
         {
-            if (GamingRules.RouteEq(_gamingManualEq, _gamingDetectedEq, _automaticEq) is { } automatic)
+            if (HomeModes.RouteEq(_homeModeEq, _gamingManualEq, _gamingDetectedEq, _automaticEq) is { } automatic)
             {
                 var bands = automatic.Take(10).Concat(automatic.Length == 14 ? automatic.Skip(11) : new double[3]).ToArray();
                 routeEq.SetGains(bands, automatic[10]);

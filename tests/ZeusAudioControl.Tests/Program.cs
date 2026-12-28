@@ -373,6 +373,301 @@ var tests = new (string, Action)[]
             throw new Exception("Oversized profile accepted.");
         }
         finally { File.Delete(path); }
+    }),
+    ("First-open backup protects saved profiles and is never overwritten", () =>
+    {
+        var root = Directory.CreateTempSubdirectory("zeus-protection-").FullName;
+        try
+        {
+            var settings = Directory.CreateDirectory(Path.Combine(root, "Beta07")).FullName;
+            var profiles = Directory.CreateDirectory(Path.Combine(settings, "Profiles")).FullName;
+            var profilePath = Path.Combine(profiles, "Luis - Voz baixa.json");
+            var studio = new StudioProfile(24, true, true, true, -50, true, 6, 36,
+                CompressorThreshold: -28, Ratio: 4, Limiter: .35);
+            ProfileFile.Write(profilePath, studio);
+            ProfileFile.Write(Path.Combine(settings, "studio.json"), studio);
+            var originalProfile = File.ReadAllBytes(profilePath);
+            var legacy = Directory.CreateDirectory(Path.Combine(root, "Beta05")).FullName;
+            File.WriteAllText(Path.Combine(legacy, "preferences.json"), "{}");
+
+            var backup = DataProtection.EnsureFirstOpenBackup(settings, [legacy]);
+            Check(backup is not null && Directory.Exists(backup));
+            // Originais intactos e cópia fiel, incluindo legado.
+            Check(File.ReadAllBytes(profilePath).SequenceEqual(originalProfile));
+            Check(File.ReadAllBytes(Path.Combine(backup!, "Profiles", "Luis - Voz baixa.json"))
+                .SequenceEqual(originalProfile));
+            Check(File.Exists(Path.Combine(backup!, "studio.json")));
+            Check(File.Exists(Path.Combine(backup!, "Legacy", "Beta05", "preferences.json")));
+            var manifest = File.ReadAllText(Path.Combine(backup!, "SHA256SUMS.txt"));
+            Check(manifest.Contains("Profiles/Luis - Voz baixa.json"));
+
+            // Idempotente: mudar o perfil depois não sobrescreve o backup.
+            ProfileFile.Write(profilePath, studio with { Gain = 1 });
+            Check(DataProtection.EnsureFirstOpenBackup(settings, [legacy]) is null);
+            Check(File.ReadAllBytes(Path.Combine(backup!, "Profiles", "Luis - Voz baixa.json"))
+                .SequenceEqual(originalProfile));
+            Check(!Directory.EnumerateDirectories(Path.Combine(settings, "Backups"), "*.partial").Any());
+
+            // Instalação sem dados: nada a proteger, nenhum backup criado.
+            var empty = Directory.CreateDirectory(Path.Combine(root, "Empty")).FullName;
+            Check(DataProtection.EnsureFirstOpenBackup(empty) is null);
+            Check(!Directory.Exists(DataProtection.BackupDirectory(empty)));
+        }
+        finally { Directory.Delete(root, true); }
+    }),
+    ("First-run seed configures a new user and never touches an existing one", () =>
+    {
+        var root = Directory.CreateTempSubdirectory("zeus-seed-").FullName;
+        try
+        {
+            // Usuário novo: pasta nem existe ainda.
+            var settings = Path.Combine(root, "Beta07");
+            Check(FirstRunSeed.EnsureSeed(settings));
+            var favorite = ExportedProfile.Load(
+                Path.Combine(settings, "Profiles", "Luis - Voz baixa.json"));
+            Check(favorite.Voice == FirstRunSeed.ReferenceVoice);
+            Check(favorite.Equalizer!.SequenceEqual(FirstRunSeed.ReferenceEq));
+            var competitive = ExportedProfile.Load(
+                Path.Combine(settings, "Profiles", "CS2 - Competitivo.json"));
+            Check(competitive.Voice == FirstRunSeed.CompetitiveVoice);
+            Check(competitive.Equalizer!.SequenceEqual(FirstRunSeed.ReferenceEq));
+            Check(ProfileFile.Read<double[]>(Path.Combine(settings, "eq.json"))
+                .SequenceEqual(FirstRunSeed.ReferenceEq));
+            Check(ProfileFile.Read<StudioProfile>(Path.Combine(settings, "studio.json"))
+                == FirstRunSeed.ReferenceVoice);
+            Check(File.ReadAllText(Path.Combine(settings, "intelligence.json"))
+                .Contains("Luis - Voz baixa"));
+            // Nada do PC de origem: sem devices.json nem IDs de dispositivo.
+            Check(!File.Exists(Path.Combine(settings, "devices.json")));
+
+            // Segunda abertura: já semeado = usuário existente, intocado
+            // mesmo se ele tiver mudado o perfil depois do seed.
+            var profilePath = Path.Combine(settings, "Profiles", "Luis - Voz baixa.json");
+            ProfileFile.Write(profilePath,
+                new ExportedProfile(1, FirstRunSeed.ReferenceVoice with { Gain = 3 }, FirstRunSeed.ReferenceEq));
+            var changed = File.ReadAllBytes(profilePath);
+            Check(!FirstRunSeed.EnsureSeed(settings));
+            Check(File.ReadAllBytes(profilePath).SequenceEqual(changed));
+
+            // Usuário existente com um único ajuste salvo: nada é criado.
+            var existing = Directory.CreateDirectory(Path.Combine(root, "Existing")).FullName;
+            File.WriteAllText(Path.Combine(existing, "preferences.json"), "{}");
+            Check(!FirstRunSeed.EnsureSeed(existing));
+            Check(!File.Exists(Path.Combine(existing, "studio.json")));
+            Check(!Directory.Exists(Path.Combine(existing, "Profiles")));
+
+            // Dado só na pasta legada também bloqueia o seed.
+            var fresh = Path.Combine(root, "Fresh");
+            var legacy = Directory.CreateDirectory(Path.Combine(root, "Beta05")).FullName;
+            var legacyProfiles = Directory.CreateDirectory(Path.Combine(legacy, "Profiles")).FullName;
+            File.WriteAllText(Path.Combine(legacyProfiles, "Meu Perfil.json"), "{}");
+            Check(!FirstRunSeed.EnsureSeed(fresh, [legacy]));
+            Check(!Directory.Exists(fresh));
+        }
+        finally { Directory.Delete(root, true); }
+    }),
+    ("Home modes layer over saved settings without rewriting them", () =>
+    {
+        // Ajuste salvo do usuario (voz baixa): gate -50, compressor -28/4:1,
+        // presenca 6, supressao 36, limitador no teto.
+        var saved = new StudioProfile(24, true, true, true, -50, true, 6, 36,
+            Attack: 4, Hold: 80, Release: 160, CompressorThreshold: -28, Ratio: 4, Limiter: .35);
+        Check(HomeModes.All.Length == 4);
+        // Jogar e Musica nao tocam na voz: base devolvida intacta.
+        Check(HomeModes.VoiceFor(HomeMode.Jogar, saved) == saved);
+        Check(HomeModes.VoiceFor(HomeMode.Musica, saved) == saved);
+        Check(HomeModes.VoiceFor(HomeMode.None, saved) == saved);
+        // Call/Stream derivam do ajuste atual e preservam supressao/limitador.
+        Check(HomeModes.VoiceFor(HomeMode.Call, saved) is { Noise: 36, Limiter: .35, CompressorThreshold: -28 });
+        Check(HomeModes.VoiceFor(HomeMode.Stream, saved) is { Noise: 36, Limiter: .35, Gate: false });
+        // EQ somente como overlay: Jogar=FPS, Musica=musica, Call/Stream=null.
+        Check(HomeModes.EqGains(HomeMode.Jogar)!.SequenceEqual(GamingRules.Preset("fps")));
+        Check(HomeModes.EqGains(HomeMode.Musica) is { Length: 14 });
+        Check(HomeModes.EqGains(HomeMode.Call) is null && HomeModes.EqGains(HomeMode.Stream) is null);
+        // Prioridade do overlay e reversao ao desligar o modo.
+        var home = HomeModes.EqGains(HomeMode.Musica);
+        var manual = GamingRules.Preset("immersive");
+        Check(HomeModes.RouteEq(home, manual, null, null) == home);
+        Check(HomeModes.RouteEq(null, manual, null, null) == manual);
+        // Encaixe do Passo 3: opcoes 1/2/3 do Jogar ja reservadas.
+        var jogar = HomeModes.Definition(HomeMode.Jogar)!;
+        Check(jogar.ProfileSlot == "jogar-equilibrado" &&
+            jogar.SubOptions.SequenceEqual(new[] { "competitivo", "equilibrado", "imersivo" }));
+        Check(HomeModes.Definition("call")?.VoicePreset == "discord");
+        Check(HomeModes.Definition("inexistente") is null);
+    }),
+    ("Jogar options map saved profiles without rewriting them", () =>
+    {
+        var current = new StudioProfile(24, true, true, true, -50, true, 6, 36,
+            Attack: 4, Hold: 80, Release: 160, CompressorThreshold: -28, Ratio: 4, Limiter: .35);
+        var favoriteVoice = current with { Gain = 20 };
+        var competitiveVoice = current with { Gain = 8, Threshold = -43, Presence = 3 };
+        var competitiveEq = new double[] { -5, -4, -3, -2, 0, 2, 4, 4, 2, 0, 0 };
+        var library = new[]
+        {
+            new SavedProfileSnapshot("Luis - Voz baixa", true, favoriteVoice, null),
+            new SavedProfileSnapshot("CS2 - Competitivo", false, competitiveVoice, competitiveEq),
+            new SavedProfileSnapshot("Luis 1", false, current with { Gain = 1 }, null)
+        };
+
+        // 1 Competitivo: voz e EQ do perfil salvo, EQ normalizado p/ 14.
+        var one = HomeModes.ResolveJogar(JogarOption.Competitivo, current, library);
+        Check(one.Source == JogarOptionSource.SavedProfile && one.SourceTitle == "CS2 - Competitivo");
+        Check(one.Voice == competitiveVoice);
+        Check(one.Eq.Length == 14 && one.Eq.Take(11).SequenceEqual(competitiveEq));
+
+        // 2 Equilibrado: favorito intacto; sem EQ salvo, overlay FPS.
+        var two = HomeModes.ResolveJogar(JogarOption.Equilibrado, current, library);
+        Check(two.Source == JogarOptionSource.FavoriteProfile && two.SourceTitle == "Luis - Voz baixa");
+        Check(two.Voice == favoriteVoice);
+        Check(two.Eq.SequenceEqual(GamingRules.Preset("fps")));
+
+        // 3 Imersivo sem perfil salvo: EQ imersivo + voz natural derivada
+        // preservando supressao, limitador e limiar do compressor.
+        var three = HomeModes.ResolveJogar(JogarOption.Imersivo, current, library);
+        Check(three.Source == JogarOptionSource.DerivedPreset && three.SourceTitle is null);
+        Check(three.Eq.SequenceEqual(GamingRules.Preset("immersive")));
+        Check(three.Voice is { Noise: 36, Limiter: .35, CompressorThreshold: -28, Gate: false });
+
+        // 3 Imersivo com perfil salvo compativel: mapeia em vez de inventar.
+        var immersiveVoice = current with { Gain = 5 };
+        var withImmersive = library.Concat(
+            [new SavedProfileSnapshot("Filme Imersivo", false, immersiveVoice, null)]).ToArray();
+        var threeSaved = HomeModes.ResolveJogar(JogarOption.Imersivo, current, withImmersive);
+        Check(threeSaved.Source == JogarOptionSource.SavedProfile && threeSaved.Voice == immersiveVoice);
+
+        // Biblioteca vazia: fallbacks seguros, ajuste atual intacto no 2.
+        var emptyOne = HomeModes.ResolveJogar(JogarOption.Competitivo, current, []);
+        Check(emptyOne.Source == JogarOptionSource.DerivedPreset &&
+            emptyOne.Voice == VoiceRules.Preset("gaming", current));
+        var emptyTwo = HomeModes.ResolveJogar(JogarOption.Equilibrado, current, []);
+        Check(emptyTwo.Source == JogarOptionSource.CurrentSettings && emptyTwo.Voice == current);
+
+        // Resolver nunca muta os snapshots da biblioteca.
+        Check(library[1].Equalizer!.Length == 11 && library[0].Voice == favoriteVoice);
+        Check(HomeModes.NormalizeEq(new double[5]) is null);
+        Check(HomeModes.NormalizeEq(null) is null);
+    }),
+    ("Persistence restores routes safely and never reuses confirmation", () =>
+    {
+        var wireless = new EndpointIdentity("mic-wireless", "Microfone (3- H510-PRO Wireless headset)", "11111111-1111-1111-1111-111111111111");
+        var usb = new EndpointIdentity("mic-usb", "Microfone (2- H510-PRO USB Gaming Headset)", "22222222-2222-2222-2222-222222222222");
+        var cableIn = new EndpointIdentity("cable-in", "CABLE Input (VB-Audio Virtual Cable)", "33333333-3333-3333-3333-333333333333");
+        var cableOut = new EndpointIdentity("cable-out", "CABLE Output (VB-Audio Virtual Cable)", "33333333-3333-3333-3333-333333333333");
+        var inputs = new[] { wireless, usb, cableOut };
+        var outputs = new[] { cableIn };
+        SavedRouteState MicRoute(EndpointIdentity input, bool wasActive, string? confirmed) =>
+            new(RouteKind.Microphone, input, cableIn, wasActive, confirmed);
+        var confirmedWireless = Persistence.RouteFingerprint(RouteKind.Microphone, wireless.Id, cableIn.Id);
+
+        // Mesma combinacao confirmada e ativa: religa sozinho apos reboot.
+        var auto = Persistence.DecideRouteRestore(
+            MicRoute(wireless, true, confirmedWireless), inputs, outputs, []);
+        Check(auto.Action == RouteRestoreAction.AutoStart && auto.Input == wireless);
+
+        // Idempotente: decidir de novo com a rota ja ativa nao duplica nem
+        // inicia por cima (topologia ocupada bloqueia a segunda).
+        var active = new RouteEndpoints(RouteKind.Microphone, wireless.Id, cableIn.Id,
+            Guid.Parse(wireless.ContainerId!), Guid.Parse(cableIn.ContainerId!));
+        Check(Persistence.DecideRouteRestore(
+            MicRoute(wireless, true, confirmedWireless), inputs, outputs, [active]).Action
+            == RouteRestoreAction.BlockedUnsafe);
+
+        // Confirmacao NAO reaproveita para combinacao diferente (USB).
+        Check(Persistence.DecideRouteRestore(
+            MicRoute(usb, true, confirmedWireless), inputs, outputs, []).Action
+            == RouteRestoreAction.NeedsConfirmation);
+        // Nunca confirmada: pronta, falta confirmar (um clique na home).
+        Check(Persistence.DecideRouteRestore(
+            MicRoute(wireless, true, null), inputs, outputs, []).Action
+            == RouteRestoreAction.NeedsConfirmation);
+
+        // Endpoint sumiu: aguardar, sem inventar substituto.
+        Check(Persistence.DecideRouteRestore(
+            MicRoute(wireless, true, confirmedWireless), [usb, cableOut], outputs, []).Action
+            == RouteRestoreAction.MissingEndpoint);
+
+        // Usuario parou: so restaura a selecao, nao religa.
+        Check(Persistence.DecideRouteRestore(
+            MicRoute(wireless, false, confirmedWireless), inputs, outputs, []).Action
+            == RouteRestoreAction.RestoreSelectionOnly);
+
+        // Ciclo (entrada == saida) nunca inicia, mesmo confirmado.
+        var loop = new SavedRouteState(RouteKind.Microphone, cableIn, cableIn, true,
+            Persistence.RouteFingerprint(RouteKind.Microphone, cableIn.Id, cableIn.Id));
+        Check(Persistence.DecideRouteRestore(loop, [cableIn], outputs, []).Action
+            == RouteRestoreAction.BlockedUnsafe);
+
+        // ID mudou mas nome unico igual: resolve pelo nome e pede
+        // confirmacao de novo (combinacao nova).
+        var renamed = wireless with { Id = "mic-wireless-novo-id" };
+        var byName = Persistence.DecideRouteRestore(
+            MicRoute(wireless, true, confirmedWireless), [renamed, cableOut], outputs, []);
+        Check(byName.Action == RouteRestoreAction.NeedsConfirmation && byName.Input == renamed);
+        // Nome ambiguo nao resolve.
+        Check(Persistence.ResolveEndpoint(wireless, [renamed, wireless with { Id = "outro" }]) is null);
+
+        // Cabo x wireless: USB presente = cabeado (wireless mudo cabeado);
+        // so wireless = sem cabo; duplicado do mesmo transporte = ambiguo.
+        Check(Persistence.ClassifyHeadset(usb.Name) == HeadsetTransport.Usb);
+        Check(Persistence.ClassifyHeadset(wireless.Name) == HeadsetTransport.Wireless);
+        Check(Persistence.ClassifyHeadset("CABLE Input") == HeadsetTransport.Unknown);
+        var wired = Persistence.ChooseHeadsetEndpoint([wireless, usb], wireless.Id);
+        Check(wired.Endpoint == usb && wired.Changed && !wired.Ambiguous);
+        var unwired = Persistence.ChooseHeadsetEndpoint([wireless], usb.Id);
+        Check(unwired.Endpoint == wireless && unwired.Changed);
+        var settled = Persistence.ChooseHeadsetEndpoint([wireless, usb], usb.Id);
+        Check(settled.Endpoint == usb && !settled.Changed);
+        var duplicate = Persistence.ChooseHeadsetEndpoint(
+            [usb, usb with { Id = "mic-usb-2" }], wireless.Id);
+        Check(duplicate.Ambiguous && duplicate.Endpoint is null);
+        Check(Persistence.ChooseHeadsetEndpoint([cableOut], null).Endpoint is null);
+
+        // Autosave com debounce: rajada vira uma escrita so.
+        var scheduler = new Persistence.AutosaveScheduler(TimeSpan.FromMilliseconds(700));
+        var t0 = DateTimeOffset.UtcNow;
+        scheduler.MarkDirty(t0);
+        scheduler.MarkDirty(t0.AddMilliseconds(500));
+        Check(!scheduler.ShouldSave(t0.AddMilliseconds(1000)));
+        Check(scheduler.ShouldSave(t0.AddMilliseconds(1200)));
+        scheduler.Saved();
+        Check(!scheduler.Pending && !scheduler.ShouldSave(t0.AddHours(1)));
+
+        // Mic mudo: silencio digital continuo alerta uma vez, sem spam;
+        // sinal voltando limpa; rota inativa nunca alerta; voz baixa com
+        // ambiente (-72 dBFS) nao dispara.
+        var monitor = new Persistence.MicSilenceMonitor(TimeSpan.FromSeconds(20));
+        Check(!monitor.Observe(true, -120, t0));
+        Check(!monitor.Observe(true, -120, t0.AddSeconds(19)));
+        Check(monitor.Observe(true, -120, t0.AddSeconds(20)));
+        Check(monitor.AlertVisible);
+        Check(!monitor.Observe(true, -120, t0.AddSeconds(60)));
+        Check(!monitor.Observe(true, -40, t0.AddSeconds(61)));
+        Check(!monitor.AlertVisible);
+        Check(!monitor.Observe(true, -72, t0.AddSeconds(120)));
+        Check(!monitor.Observe(false, -120, t0.AddSeconds(300)));
+        var bySignal = new Persistence.MicSilenceMonitor(TimeSpan.FromSeconds(20));
+        Check(!bySignal.ObserveLastSignal(true, null, t0, t0.AddSeconds(10)));
+        Check(bySignal.ObserveLastSignal(true, null, t0, t0.AddSeconds(21)));
+        Check(!bySignal.ObserveLastSignal(true, t0.AddSeconds(25), t0, t0.AddSeconds(26)));
+        Check(!bySignal.AlertVisible);
+
+        // Sessao salva e relida fiel (modo/opcao/rota/dispositivos).
+        var root = Directory.CreateDirectory(Path.Combine(
+            Path.GetTempPath(), "zeus-persistence-" + Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            var session = new SavedSessionState(SavedSessionState.CurrentVersion,
+                "jogar", (int)JogarOption.Competitivo, RouteKind.Microphone,
+                [MicRoute(wireless, true, confirmedWireless)], wireless, cableIn, t0);
+            var path = Path.Combine(root, Persistence.SessionFileName);
+            ProfileFile.Write(path, session);
+            var loaded = ProfileFile.Read<SavedSessionState>(path);
+            Check(loaded.HomeModeId == "jogar" && loaded.JogarOption == 1);
+            Check(loaded.Route(RouteKind.Microphone)!.ConfirmationMatches);
+            Check(loaded.PreferredInput == wireless);
+        }
+        finally { Directory.Delete(root, true); }
     })
 };
 var failures = 0;

@@ -160,6 +160,10 @@ internal sealed class AudioTap(ISampleProvider source, Func<bool> telemetry) : I
     private readonly object gate = new();
     private int index, channel;
     private float peak;
+    // Passo 4: ultimo instante com sinal acima do limiar de silencio
+    // digital (-90 dBFS), para o alerta de microfone mudo sem roubar o
+    // pico dos medidores. Null = nenhum sinal desde que a rota abriu.
+    internal DateTimeOffset? LastSignalUtc { get; private set; }
     public float[]? Mirror { get; set; }
     public WaveFormat WaveFormat => source.WaveFormat;
 
@@ -184,6 +188,7 @@ internal sealed class AudioTap(ISampleProvider source, Func<bool> telemetry) : I
                 channel = (channel + 1) % WaveFormat.Channels;
             }
             peak = Math.Max(currentPeak, peak);
+            if (currentPeak > 3.16e-5f) LastSignalUtc = DateTimeOffset.UtcNow;
         }
         return read;
     }

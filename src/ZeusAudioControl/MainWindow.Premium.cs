@@ -224,8 +224,20 @@ public partial class MainWindow
     private void AboutSummary_Click(object sender, RoutedEventArgs e)
     {
         var (window, body) = BrandWindow(L("Sobre o ZEUS", "About ZEUS"));
-        body.Children.Add(new TextBlock { Text = "ZEUS Audio Control · Beta 0.8", FontWeight = FontWeights.SemiBold });
+        body.Children.Add(new TextBlock { Text = "ZEUS Audio Control · Beta 0.9", FontWeight = FontWeights.SemiBold });
         body.Children.Add(new TextBlock { Text = L("Controle de áudio e processamento para Windows · Licença MIT", "Windows audio control and processing · MIT License"), TextWrapping = TextWrapping.Wrap });
+        body.Children.Add(new TextBlock { Text = L("A rota de microfone usa o VB-CABLE, da VB-Audio (www.vb-cable.com) — donationware: se for útil, apoie o autor com uma doação.", "The microphone route uses VB-CABLE by VB-Audio (www.vb-cable.com) — donationware: if it helps you, support the author with a donation."), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
+        var donate = new Button
+        {
+            Content = L("Doar para a VB-Audio", "Donate to VB-Audio"),
+            HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0)
+        };
+        donate.Click += (_, _) =>
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://vb-audio.com/Cable/") { UseShellExecute = true }); }
+            catch (Exception error) { MessageBox.Show(window, error.Message, window.Title); }
+        };
+        body.Children.Add(donate);
         window.ShowDialog();
     }
 
@@ -288,6 +300,10 @@ public partial class MainWindow
         if (PageTitle.Text != "Dashboard" || dashboard.Background != FindResource("ActiveSurface") ||
             DashboardMixer.Children.Count != 1 || DashboardEq.ActualHeight <= 0)
             throw new InvalidOperationException("The dashboard, page selection or mixer preview did not render.");
+        if (_homeModeButtons.Count != HomeModes.All.Length ||
+            _jogarOptionButtons.Count != HomeModes.JogarOptions.Length || _homeStatus is null ||
+            OverviewPanel.Children[0] is not Border { Child: StackPanel })
+            throw new InvalidOperationException("The home modes screen did not render at the top of the dashboard.");
         NavCollapsed.IsChecked = true;
         ToggleNavigation_Click(NavCollapsed, new RoutedEventArgs());
         UpdateLayout();

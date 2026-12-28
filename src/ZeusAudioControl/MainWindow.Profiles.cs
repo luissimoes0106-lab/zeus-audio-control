@@ -29,6 +29,7 @@ public partial class MainWindow
 
     private void BuildManagedPages()
     {
+        BuildHomeModes();
         MixerPanel.Children.Add(BuildMixerPanel());
         BuildProfilesPage();
         BuildVoicePage();
@@ -256,10 +257,15 @@ public partial class MainWindow
         {
             var preset = PageAction(presetGroup, label.Split('—')[0].Trim(), (_, _) =>
             {
+                var target = VoiceRules.Preset(key, CurrentStudio());
+                if (_voiceProfile == "custom" && CurrentStudio() != target &&
+                    !ConfirmReplaceCustomSettings(L("este preset de voz", "this voice preset")))
+                    return;
                 selectedPreset = key;
-                ApplyStudio(VoiceRules.Preset(key, CurrentStudio()));
+                ApplyStudio(target);
                 _voiceProfile = key;
                 RefreshVoiceRoutes();
+                MarkSessionDirty();
                 UpdateDashboard();
                 PersistIfChanged();
                 UpdatePresetStyles();
@@ -386,8 +392,17 @@ public partial class MainWindow
         {
             if (route.Endpoints.Kind == RouteKind.Playback || !route.Running) continue;
             var profile = CurrentStudio();
+            // Modo da home: camada reversivel somente na rota, derivada do
+            // ajuste atual; nunca reescreve controles nem perfis salvos.
+            // No Jogar, a voz vem da opcao 1/2/3 resolvida (perfil salvo
+            // mapeado ou preset derivado). A automacao Smart Voice continua
+            // tendo prioridade quando ativa.
+            if (route.Endpoints.Kind == RouteKind.Microphone)
+                profile = _homeMode == HomeMode.Jogar
+                    ? ResolvedJogar().Voice
+                    : HomeModes.VoiceFor(_homeMode, profile);
             if (route.Endpoints.Kind == RouteKind.Microphone && _intelligence.VoiceAutomation && _activeVoicePreset is { } key)
-                profile = VoiceRules.Preset(key, profile);
+                profile = VoiceRules.Preset(key, CurrentStudio());
             if (route.AppliedVoice == profile || Volatile.Read(ref route.Audio.Voice) is not { } voice) continue;
             voice.Set(profile);
             route.AppliedVoice = profile;
