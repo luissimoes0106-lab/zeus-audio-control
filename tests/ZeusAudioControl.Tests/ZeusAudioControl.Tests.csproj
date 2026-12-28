@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/ZeusAudioControl/AudioProcessing.cs" Link="AudioProcessing.cs" />
+    <Compile Include="../../src/ZeusAudioControl/RnNoise.cs" Link="RnNoise.cs" />
+    <Compile Include="../../src/ZeusAudioControl/ProfileFile.cs" Link="ProfileFile.cs" />
+    <Compile Include="../../src/ZeusAudioControl/RouteSafety.cs" Link="RouteSafety.cs" />
+    <Compile Include="../../src/ZeusAudioControl/UpdateFiles.cs" Link="UpdateFiles.cs" />
+    <Compile Include="../../src/ZeusAudioControl/DataProtection.cs" Link="DataProtection.cs" />
+    <Compile Include="../../src/ZeusAudioControl/FirstRunSeed.cs" Link="FirstRunSeed.cs" />
+    <Compile Include="../../src/ZeusAudioControl/IntelligenceRules.cs" Link="IntelligenceRules.cs" />
+    <Compile Include="../../src/ZeusAudioControl/GamingRules.cs" Link="GamingRules.cs" />
+    <Compile Include="../../src/ZeusAudioControl/VoiceRules.cs" Link="VoiceRules.cs" />
+    <Compile Include="../../src/ZeusAudioControl/HomeModes.cs" Link="HomeModes.cs" />
+    <Compile Include="../../src/ZeusAudioControl/Persistence.cs" Link="Persistence.cs" />
+    <Compile Include="../../src/ZeusAudioControl/H510Diagnostics.cs" Link="H510Diagnostics.cs" />
+    <PackageReference Include="NAudio.Core" Version="2.2.1" />
+  </ItemGroup>
+</Project>

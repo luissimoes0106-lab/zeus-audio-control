@@ -1,0 +1,14 @@
+VB-CABLE (VB-Audio Virtual Cable)
+Origem: www.vb-cable.com / https://vb-audio.com/Cable/
+
+O VB-CABLE e um driver de cabo virtual da VB-Audio, distribuido como
+donationware: todas as participacoes sao bem-vindas. Se ele for util
+para voce, apoie o autor com uma doacao em https://vb-audio.com/Cable/
+
+O ZEUS Audio Control nao embute, nao modifica e nao redistribui o
+VB-CABLE. O instalador do ZEUS, com a sua confirmacao, baixa o pacote
+padrao oficial direto do site da VB-Audio, confere o SHA-256 e abre o
+setup oficial da VB-Audio para voce instalar. As variantes VB-CABLE
+A+B e C+D nao fazem parte desta instalacao.
+
+A licenca do VB-CABLE e a do readme.txt dentro do pacote oficial.

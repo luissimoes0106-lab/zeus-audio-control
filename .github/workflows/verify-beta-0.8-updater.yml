@@ -1,0 +1,81 @@
+name: Verify public Beta 0.8 updater
+on:
+  push:
+    branches: ['release/beta-0.8-public']
+    paths: ['.github/workflows/verify-beta-0.8-updater.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  updater:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable-executable
+          path: previous
+          run-id: 45722452043
+          github-token: ${{ github.token }}
+      - name: Discover and verify Beta 0.8 in the original 0.7.3 application
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+          $legacy = Get-Item -LiteralPath previous/ZeusAudioControl.exe
+          if ($legacy.VersionInfo.ProductVersion -notlike '0.7.3*') { throw 'Wrong test baseline.' }
+          $env:ZEUS_UI_SMOKE_PROFILE = Join-Path $env:RUNNER_TEMP 'zeus-073-update-test'
+          $store = $env:ZEUS_UI_SMOKE_PROFILE
+          $installer = 'ZEUS-Audio-Control-Beta-0.8-Setup-x64.exe'
+          $expectedHash = '10a2d3d080db82dcfbf8b16c2e4ffb8985f26383ae6399cb6356302339f3623a'
+          $process = Start-Process -FilePath $legacy.FullName -WindowStyle Normal -PassThru
+          $byProcess = [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ProcessIdProperty, [int]$process.Id)
+          $root = [System.Windows.Automation.AutomationElement]::RootElement
+          function Wait-Ui([string]$name, [int]$seconds = 25) {
+            $byName = [System.Windows.Automation.PropertyCondition]::new(
+              [System.Windows.Automation.AutomationElement]::NameProperty, $name)
+            $timer = [Diagnostics.Stopwatch]::StartNew()
+            while ($timer.Elapsed.TotalSeconds -lt $seconds) {
+              foreach ($window in $root.FindAll([System.Windows.Automation.TreeScope]::Children, $byProcess)) {
+                if ($window.Current.Name -eq $name) { return $window }
+                $control = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $byName)
+                if ($control) { return $control }
+              }
+              if ($process.HasExited) { throw "Beta 0.7.3 exited while waiting for $name." }
+              Start-Sleep -Milliseconds 250
+            }
+            foreach ($window in $root.FindAll([System.Windows.Automation.TreeScope]::Children, $byProcess)) {
+              Write-Host "Visible client window: $($window.Current.Name)"
+              if ($window.Current.Name -like '*ZEUS*') {
+                $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
+                  ForEach-Object { $_.Current.Name } | Where-Object { $_ -match 'atualiza|instalad|ZEUS|verifica|baix|SHA' } |
+                  Select-Object -Unique -First 20 | ForEach-Object { Write-Host $_ }
+              }
+            }
+            throw "The update client did not show: $name"
+          }
+          function Invoke-ClientButton($control) {
+            $control.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+          }
+          try {
+            Invoke-ClientButton (Wait-Ui 'Sobre o ZEUS')
+            Invoke-ClientButton (Wait-Ui ('Verificar atualiza' + [char]0x00e7 + [char]0x00f5 + 'es'))
+            $null = Wait-Ui ('Vers' + [char]0x00e3 + 'o dispon' + [char]0x00ed + 'vel: v0.8.0-beta') 45
+            Write-Host 'Beta 0.7.3 detected v0.8.0-beta in the application.'
+            Invoke-ClientButton (Wait-Ui 'Baixar e verificar instalador')
+            $null = Wait-Ui ('Instalador verificado. Feche o ZEUS antes de execut' + [char]0x00e1 + '-lo.') 120
+            $downloads = @(Get-ChildItem -LiteralPath (Join-Path $store 'Updates') -Filter $installer -File -Recurse)
+            if ($downloads.Count -ne 1) { throw 'Expected exactly one installer downloaded by the client.' }
+            if ((Get-FileHash -LiteralPath $downloads[0].FullName -Algorithm SHA256).Hash -ne $expectedHash) {
+              throw 'The installer downloaded by the client has a different SHA-256.'
+            }
+            Write-Host 'Original Beta 0.7.3 application downloaded and verified the public Beta 0.8 installer. Installer was not executed.'
+          }
+          finally {
+            if (!$process.HasExited) { Stop-Process -Id $process.Id }
+          }

@@ -1,0 +1,159 @@
+name: Windows build
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+      - name: Run synthetic and persistence tests
+        run: dotnet run --project tests/ZeusAudioControl.Tests -c Release
+      - name: Build Windows x64
+        run: dotnet build src/ZeusAudioControl -c Release -r win-x64
+      - name: Publish portable executable
+        run: dotnet publish src/ZeusAudioControl -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -o dist/portable
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portable-executable
+          path: dist/portable/ZeusAudioControl.exe
+          if-no-files-found: error
+
+  package:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable-executable
+          path: dist/portable
+      - name: Install NSIS from Ubuntu
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nsis
+      - name: Build installer and portable ZIP
+        run: |
+          set -euo pipefail
+          makensis installer/ZeusAudioControl.nsi
+          cp LICENSE dist/portable/
+          cp -r licenses dist/portable/
+          cd dist/portable
+          zip -qr ../ZEUS-Audio-Control-Beta-0.8-Portable-x64.zip ZeusAudioControl.exe LICENSE licenses
+          cd ..
+          cp portable/ZeusAudioControl.exe ZEUS-Audio-Control-Beta-0.8-Portable-x64.exe
+          packages=(ZEUS-Audio-Control-Beta-0.8-{Portable-x64.zip,Portable-x64.exe,Setup-x64.exe})
+          for package in "${packages[@]}"; do test -s "$package"; done
+          sha256sum "${packages[@]}" > SHA256SUMS.txt
+          cp ../CHANGELOG.md ../docs/BETA-0.8.md .
+          zip -q ZEUS-Audio-Control-Beta-0.8-Complete-x64.zip "${packages[@]}" SHA256SUMS.txt CHANGELOG.md BETA-0.8.md
+          sha256sum ZEUS-Audio-Control-Beta-0.8-Complete-x64.zip >> SHA256SUMS.txt
+          unzip -t ZEUS-Audio-Control-Beta-0.8-Complete-x64.zip
+          sha256sum -c SHA256SUMS.txt
+          unzip -t ZEUS-Audio-Control-Beta-0.8-Portable-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZeusAudioControl-win-x64
+          path: |
+            dist/*.zip
+            dist/*.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+  install-smoke:
+    needs: package
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: ZeusAudioControl-win-x64
+          path: previous
+          run-id: 45722452043
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ZeusAudioControl-win-x64
+          path: dist
+      - name: Install and uninstall for the current user
+        shell: pwsh
+        run: |
+          $install = Join-Path $env:LOCALAPPDATA 'Programs\ZEUS Audio Control Beta 0.7'
+          $app = Join-Path $install 'ZeusAudioControl.exe'
+          $uninstaller = Join-Path $install 'Uninstall.exe'
+          $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'ZEUS Audio Control.lnk'
+          $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'ZEUS Audio Control.lnk'
+          $oldShortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'ZEUS Audio Control Beta 0.5.lnk'
+          $shell = New-Object -ComObject WScript.Shell
+          foreach ($link in @($shortcut, $desktop, $oldShortcut)) {
+            $previous = $shell.CreateShortcut($link)
+            $previous.TargetPath = "$env:WINDIR\System32\notepad.exe"
+            $previous.IconLocation = "$env:WINDIR\System32\notepad.exe,0"
+            $previous.Save()
+          }
+          $previousSetup = Start-Process previous/ZEUS-Audio-Control-Beta-0.7.3-Setup-x64.exe -WindowStyle Hidden -ArgumentList '/S' -Wait -PassThru
+          if ($previousSetup.ExitCode -ne 0 -or !(Test-Path $app) -or (Get-Item $app).VersionInfo.ProductVersion -notlike '0.7.3*') {
+            throw "The pinned Beta 0.7.3 baseline did not install"
+          }
+          Copy-Item $app ./previous/ZeusAudioControl.exe
+          $env:ZEUS_UI_SMOKE_PROFILE = Join-Path $env:LOCALAPPDATA 'ZeusAudioControl\Beta07'
+          $oldProfile = Join-Path $env:ZEUS_UI_SMOKE_PROFILE 'Profiles/Compatibilidade.json'
+          New-Item -ItemType Directory -Force (Split-Path $oldProfile) | Out-Null
+          '{"Gain":4,"Enabled":true,"HighPass":true,"Gate":true,"Threshold":-46,"Compressor":true,"Presence":2,"Noise":18}' | Set-Content $oldProfile -Encoding utf8
+          $before = (Get-FileHash $oldProfile).Hash
+          $installer = Start-Process dist/ZEUS-Audio-Control-Beta-0.8-Setup-x64.exe -WindowStyle Hidden -ArgumentList '/S' -Wait -PassThru
+          if ($installer.ExitCode -ne 0 -or !(Test-Path $app) -or !(Test-Path $shortcut) -or (Get-Item $app).VersionInfo.ProductVersion -notlike '0.8.0*') {
+            throw "Installation did not produce the executable and Start menu shortcut"
+          }
+          if (Test-Path $oldShortcut) { throw "Legacy shortcut was not migrated" }
+          foreach ($link in @($shortcut, $desktop)) {
+            if (!(Test-Path $link)) { throw "Missing shortcut: $link" }
+            $info = $shell.CreateShortcut($link)
+            if ($info.TargetPath -ne $app -or $info.IconLocation -ne "$app,0") {
+              throw "Shortcut target or icon is incorrect: $link"
+            }
+          }
+          Expand-Archive dist/ZEUS-Audio-Control-Beta-0.8-Portable-x64.zip -DestinationPath portable
+          if ((Get-FileHash $app).Hash -ne (Get-FileHash portable/ZeusAudioControl.exe).Hash) {
+            throw "Installed executable differs from the portable executable"
+          }
+          $env:ZEUS_UI_SMOKE_CAPTURES = Join-Path $env:RUNNER_TEMP 'zeus-ui-captures'
+          $smoke = Start-Process $app -ArgumentList '--ui-smoke' -PassThru
+          if (!$smoke.WaitForExit(30000)) {
+            Stop-Process -Id $smoke.Id -Force
+            throw "UI smoke test did not exit"
+          }
+          if ($smoke.ExitCode -ne 0) {
+            $details = Join-Path $env:ZEUS_UI_SMOKE_PROFILE 'failure.txt'
+            if (Test-Path $details) { Get-Content $details }
+            throw "UI smoke test failed"
+          }
+          if ((Get-FileHash $oldProfile).Hash -ne $before) { throw "Upgrade changed the legacy profile" }
+          ./tests/measure-idle.ps1 -Baseline previous/ZeusAudioControl.exe -Candidate $app -Output (Join-Path $env:ZEUS_UI_SMOKE_CAPTURES 'idle-performance.csv')
+          Start-Process $uninstaller -WindowStyle Hidden -ArgumentList '/S' -Wait
+          for ($attempt = 0; $attempt -lt 20 -and (Test-Path $install); $attempt++) {
+            Start-Sleep -Milliseconds 500
+          }
+          if ((Test-Path $app) -or (Test-Path $shortcut)) {
+            throw "Uninstallation left the executable or Start menu shortcut"
+          }
+          if ((Get-FileHash $oldProfile).Hash -ne $before) { throw "Uninstall changed the legacy profile" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ZeusAudioControl-WPF-validation
+          path: ${{ runner.temp }}/zeus-ui-captures/
+          if-no-files-found: error
