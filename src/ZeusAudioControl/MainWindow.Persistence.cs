@@ -122,7 +122,8 @@ public partial class MainWindow
                     LowLatency: active.Audio.OutputBufferMilliseconds == 25,
                     Compressor: active.Compressor,
                     SmartVolume: active.SmartVolume,
-                    MonitorOriginal: kind == RouteKind.Headphones && MonitorOriginal.IsChecked == true));
+                    MonitorOriginal: kind == RouteKind.Headphones && MonitorOriginal.IsChecked == true,
+                    Spatial: active.Spatial));
                 continue;
             }
             if (kind == SelectedRouteKind && Selected(RouteInput) is { } uiInput &&
@@ -144,7 +145,8 @@ public partial class MainWindow
                     LowLatency: RouteLowLatency.IsChecked == true,
                     Compressor: RouteCompressor.IsChecked == true,
                     SmartVolume: RouteNormalizer.IsChecked == true,
-                    MonitorOriginal: MonitorOriginal.IsChecked == true));
+                    MonitorOriginal: MonitorOriginal.IsChecked == true,
+                    Spatial: RouteSpatial.IsChecked == true));
                 continue;
             }
             if (saved is not null)
@@ -280,6 +282,7 @@ public partial class MainWindow
         RouteCompressor.IsChecked = saved.Compressor;
         RouteNormalizer.IsChecked = saved.SmartVolume;
         MonitorOriginal.IsChecked = saved.MonitorOriginal;
+        RouteSpatial.IsChecked = saved.Spatial;
         // Checkbox por último: trocar seleção desmarca a confirmação.
         // Só marca quando a combinação na tela é exatamente a já confirmada.
         RouteConfirm.IsChecked = decision.Action == RouteRestoreAction.RestoreSelectionOnly &&
@@ -305,7 +308,7 @@ public partial class MainWindow
         }
         if (SelectedRouteKind == saved.Kind) ShowRouteSelection(saved, decision);
         _ = StartRouteCore(saved.Kind, input, output, saved.LowLatency,
-            saved.Compressor, saved.SmartVolume, saved.MonitorOriginal);
+            saved.Compressor, saved.SmartVolume, saved.MonitorOriginal, saved.Spatial);
     }
 
     // Um clique na home confirma a combinação pendente e inicia. É a

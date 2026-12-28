@@ -20,8 +20,8 @@ internal static class VoiceRules
             "whatsapp" => basis with { Gain = 4, Gate = true, Threshold = -47, Presence = 1.5, Compressor = true, Ratio = 2.5 },
             "meet" => basis with { Gain = 5, Gate = true, Threshold = -43, Presence = 2, Compressor = true, Ratio = 3 },
             "obs" => basis with { Gain = 2, Gate = false, Presence = 1, Compressor = true, Ratio = 2 },
-            "discord" => basis with { Gain = 4, Gate = true, Threshold = -45, Presence = 2.5, Compressor = true, Ratio = 3 },
-            "gaming" => basis with { Gain = 3, Gate = true, Threshold = -43, Presence = 3, Compressor = true, Ratio = 3 },
+            "discord" => basis with { Gain = 4, Gate = true, Threshold = -45, Presence = 2.5, Compressor = true, Ratio = 3, AiNoise = 70 },
+            "gaming" => basis with { Gain = 3, Gate = true, Threshold = -43, Presence = 3, Compressor = true, Ratio = 3, AiNoise = 70 },
             _ => basis
         };
         return preset is "whatsapp" or "meet" or "obs" or "discord" or "gaming"

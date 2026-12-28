@@ -412,7 +412,8 @@ public partial class MainWindow : Window
         MainScroll.ScrollToTop();
     }
     private string StudioPath => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(_settingsPath)!, "studio.json");
-    private StudioProfile CurrentStudio() => new(TestGain.Value, StudioEnabled.IsChecked == true, HighPass.IsChecked == true, GateEnabled.IsChecked == true, GateThreshold.Value, CompressorEnabled.IsChecked == true, Presence.Value, NoiseReduction.Value, GateAttack.Value, GateHold.Value, GateRelease.Value, CompressorThreshold.Value, CompressorRatio.Value, VoiceShield.IsChecked == true, GamingVoiceAgc.IsChecked == true, VoiceLimiter.Value / 100);
+    private StudioProfile CurrentStudio() => new(TestGain.Value, StudioEnabled.IsChecked == true, HighPass.IsChecked == true, GateEnabled.IsChecked == true, GateThreshold.Value, CompressorEnabled.IsChecked == true, Presence.Value, NoiseReduction.Value, GateAttack.Value, GateHold.Value, GateRelease.Value, CompressorThreshold.Value, CompressorRatio.Value, VoiceShield.IsChecked == true, GamingVoiceAgc.IsChecked == true, VoiceLimiter.Value / 100,
+        AiNoiseEnabled.IsChecked == true ? AiNoiseIntensity.Value : 0);
     private bool _applyingStudio;
     private void ApplyStudio(StudioProfile p)
     {
@@ -435,6 +436,8 @@ public partial class MainWindow : Window
             VoiceShield.IsChecked = p.Shield;
             GamingVoiceAgc.IsChecked = p.AutomaticGain;
             VoiceLimiter.Value = double.IsFinite(p.Limiter) ? Math.Clamp(p.Limiter * 100, 5, 35) : 35;
+            AiNoiseEnabled.IsChecked = p.AiNoise > 0;
+            if (p.AiNoise > 0) AiNoiseIntensity.Value = Math.Clamp(p.AiNoise, 0, 100);
         }
         finally { _applyingStudio = false; }
         RefreshVoiceRoutes();

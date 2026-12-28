@@ -305,6 +305,10 @@
               <StackPanel Name="AdvancedMic">
                 <CheckBox Name="GamingVoiceAgc" Content="{DynamicResource GamingVoiceAgcLabel}"/>
                 <CheckBox Name="VoiceShield" Content="{DynamicResource VoiceShield}"/>
+                <CheckBox Name="AiNoiseEnabled" Content="{DynamicResource AiNoiseLabel}"/>
+                <TextBlock Text="{DynamicResource AiNoiseIntensityLabel}" Margin="0,6,0,2"/>
+                <Slider Name="AiNoiseIntensity" Minimum="0" Maximum="100" Value="70" TickFrequency="5"/>
+                <TextBlock Text="{Binding ElementName=AiNoiseIntensity, Path=Value, StringFormat={}{0:0}%}"/>
                 <CheckBox Name="HighPass" Content="{DynamicResource Label37}" Foreground="White" IsChecked="True" Margin="0,4"/>
                 <TextBlock Text="{DynamicResource Label38}" Margin="0,10,0,2"/>
                 <Slider Name="NoiseReduction" Minimum="0" Maximum="100" Value="0" TickFrequency="5"/>
@@ -364,6 +368,7 @@
                   <StackPanel Name="PlaybackOptions">
                     <CheckBox Name="RouteCompressor" Content="{DynamicResource OutputCompressor}"/>
                     <CheckBox Name="RouteNormalizer" Content="{DynamicResource Normalize}"/>
+                    <CheckBox Name="RouteSpatial" Content="{DynamicResource RouteSpatialLabel}"/>
                   </StackPanel>
                   <CheckBox Name="RouteLowLatency" Content="{DynamicResource LowLatency}"/>
                   <CheckBox Name="RouteConfirm"/>

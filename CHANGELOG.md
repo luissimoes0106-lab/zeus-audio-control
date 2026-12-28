@@ -1,5 +1,12 @@
 # Changelog
 
+## Beta 0.10
+
+- Redução de ruído por IA (RNNoise, BSD-3-Clause) no Smart Voice, com liga/desliga e intensidade; presets Discord/Gaming ligam em 70%, perfis existentes intactos e fallback limpo sem o rnnoise.dll.
+- Áudio espacial 3D estéreo (mid/side + crossfeed, sem driver) na rota de áudio de aplicativos, com escolha salva junto da rota.
+- Bateria do H510-PRO pelo dongle 2.4 GHz investigada: o receptor 040B:0897 não expõe o nível ao PC; nenhum comando é enviado ao canal vendor. Diagnóstico passivo mantido.
+- Código completo na main, release construída pelo GitHub Actions e política de assinatura (SignPath Foundation) preparada.
+
 ## Beta 0.9
 
 - Tela inicial de modos (Jogar, Call/Discord, Stream, Música/Filme) com opções 1 Competitivo / 2 Equilibrado / 3 Imersivo no Jogar, mapeando perfis salvos sem alterá-los.

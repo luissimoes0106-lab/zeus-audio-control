@@ -36,7 +36,8 @@ internal sealed record SavedRouteState(
     bool LowLatency = false,
     bool Compressor = false,
     bool SmartVolume = false,
-    bool MonitorOriginal = false)
+    bool MonitorOriginal = false,
+    bool Spatial = false)
 {
     // A confirmação do usuário vale para ESTA combinação de endpoints.
     // Mudou entrada ou saída, mudou o fingerprint, confirmação não reaproveita.

@@ -10,7 +10,7 @@ namespace ZeusAudioControl;
 
 public partial class MainWindow
 {
-    private sealed record ActiveRoute(AudioRoute Audio, RouteEndpoints Endpoints, StudioProfile Studio, bool Compressor, bool SmartVolume)
+    private sealed record ActiveRoute(AudioRoute Audio, RouteEndpoints Endpoints, StudioProfile Studio, bool Compressor, bool SmartVolume, bool Spatial = false)
     {
         public bool Running { get; set; }
         public StudioProfile? AppliedVoice { get; set; } = Studio;
@@ -52,7 +52,10 @@ public partial class MainWindow
         ("Hold", "Sustentação do gate", "Gate hold"),
         ("Release", "Liberação do gate", "Gate release"),
         ("CompThreshold", "Limiar do compressor", "Compressor threshold"),
-        ("Ratio", "Razão do compressor", "Compressor ratio")
+        ("Ratio", "Razão do compressor", "Compressor ratio"),
+        ("RouteSpatialLabel", "Áudio espacial 3D (estéreo)", "3D spatial audio (stereo)"),
+        ("AiNoiseLabel", "Redução de ruído por IA (RNNoise)", "AI noise reduction (RNNoise)"),
+        ("AiNoiseIntensityLabel", "Intensidade da IA", "AI intensity")
     ];
 
     private string L(string pt, string en) => _english ? en : pt;
@@ -67,6 +70,7 @@ public partial class MainWindow
             RouteLowLatency.IsChecked = active.Audio.OutputBufferMilliseconds == 25;
             RouteNormalizer.IsChecked = active.SmartVolume;
             RouteCompressor.IsChecked = active.Compressor;
+            RouteSpatial.IsChecked = active.Spatial;
         }
         else if (_session.Route(SelectedRouteKind) is { } saved && saved.Input is not null && saved.Output is not null)
         {
@@ -148,14 +152,15 @@ public partial class MainWindow
         }
         await StartRouteCore(SelectedRouteKind, input, output,
             RouteLowLatency.IsChecked == true, RouteCompressor.IsChecked == true,
-            RouteNormalizer.IsChecked == true, MonitorOriginal.IsChecked == true);
+            RouteNormalizer.IsChecked == true, MonitorOriginal.IsChecked == true,
+            RouteSpatial.IsChecked == true);
     }
 
     // Nucleo unico de inicio de rota: clique manual, restauracao automatica
     // (Passo 4, mesma combinacao ja confirmada) e troca cabo/wireless passam
     // pelas mesmas checagens, incluindo RouteSafety (nunca fecha ciclo).
     private async Task StartRouteCore(RouteKind kind, MMDevice input, MMDevice output,
-        bool lowLatency, bool compressor, bool smartVolume, bool monitorOriginal)
+        bool lowLatency, bool compressor, bool smartVolume, bool monitorOriginal, bool spatial = false)
     {
         if (_routes.ContainsKey(kind)) return;
         try
@@ -194,7 +199,7 @@ public partial class MainWindow
         _pendingRoutes.Remove(kind);
         var route = new AudioRoute(lowLatency ? 25 : 40);
         route.SetProtection(_intelligence.HearingLimit);
-        var active = new ActiveRoute(route, endpoints, CurrentStudio(), compressor, smartVolume);
+        var active = new ActiveRoute(route, endpoints, CurrentStudio(), compressor, smartVolume, spatial && kind == RouteKind.Playback);
         _routes.Add(kind, active);
         if (SelectedRouteKind == kind)
         {
@@ -207,7 +212,7 @@ public partial class MainWindow
         {
             await route.Run(endpoints.Input, endpoints.Output, kind, EqFrequencies, PlaybackGains(),
                 BassBoost.Value, active.Studio, active.Compressor, active.SmartVolume,
-                () => Dispatcher.BeginInvoke(() =>
+                onStarted: () => Dispatcher.BeginInvoke(() =>
                 {
                     if (_closing || !_routes.TryGetValue(kind, out var current) || current != active) return;
                     active.Running = true;
@@ -219,7 +224,7 @@ public partial class MainWindow
                     RefreshVoiceRoutes();
                     PollSmartVoice();
                     UpdateDashboard();
-                }));
+                }), spatial: active.Spatial);
             if (!_closing && SelectedRouteKind == kind)
                 RouteStatus.Text = L("Rota encerrada.", "Route stopped.");
         }
@@ -278,7 +283,7 @@ public partial class MainWindow
     private void SetRouteControls(bool active)
     {
         RouteInput.IsEnabled = RouteOutput.IsEnabled = RouteConfirm.IsEnabled = RouteLowLatency.IsEnabled =
-            RouteCompressor.IsEnabled = RouteNormalizer.IsEnabled = RouteStart.IsEnabled = !active;
+            RouteCompressor.IsEnabled = RouteNormalizer.IsEnabled = RouteSpatial.IsEnabled = RouteStart.IsEnabled = !active;
         RouteStop.IsEnabled = active;
     }
 
@@ -335,6 +340,7 @@ public partial class MainWindow
                     studio.HighPass ? L("Passa-altas", "High-pass") : "",
                     studio.Gate ? "Gate" : "", studio.Compressor ? "Compressor" : "",
                     studio.Noise > 0 ? L("Redução de ruído", "Noise reduction") : "",
+                    studio.AiNoise > 0 ? L("IA RNNoise", "RNNoise AI") : "",
                     L("Limitador", "Limiter")
                 }.Where(label => label.Length > 0))
                 : L("Ganho e limitador · Studio desligado", "Gain and limiter · Studio off");

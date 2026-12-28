@@ -185,8 +185,8 @@ internal sealed class LiveVoice : ISampleProvider
 {
     private readonly ISampleProvider source;
     private readonly BlockInput input;
-    private TestGainProvider current;
-    private TestGainProvider? previous;
+    private ISampleProvider current;
+    private ISampleProvider? previous;
     private StudioProfile? pending;
     private float[] old = [];
     private int fade;
@@ -202,9 +202,17 @@ internal sealed class LiveVoice : ISampleProvider
 
     public WaveFormat WaveFormat => source.WaveFormat;
 
-    public static TestGainProvider Create(ISampleProvider source, StudioProfile p) =>
-        new(source, (float)Math.Pow(10, p.Gain / 20), p.Enabled, p.HighPass, p.Gate, p.Threshold, p.Compressor,
+    public static ISampleProvider Create(ISampleProvider source, StudioProfile p)
+    {
+        // AI noise reduction (RNNoise) runs before the classic chain so the
+        // gate/compressor hear the cleaned voice. Missing rnnoise.dll or a
+        // zero intensity keeps the previous behaviour exactly.
+        ISampleProvider input = p.Enabled && p.AiNoise > 0 && RnNoiseNative.Available
+            ? new AiNoiseProvider(source, p.AiNoise)
+            : source;
+        return new TestGainProvider(input, (float)Math.Pow(10, p.Gain / 20), p.Enabled, p.HighPass, p.Gate, p.Threshold, p.Compressor,
             p.Presence, p.Noise, p.Attack, p.Hold, p.Release, p.CompressorThreshold, p.Ratio, p.Shield, p.AutomaticGain, p.Limiter);
+    }
 
     public void Set(StudioProfile profile) => Interlocked.Exchange(ref pending, profile);
 
@@ -404,5 +412,55 @@ internal sealed class StereoSpatializer : ISampleProvider
             cursor = (cursor + 1) % leftDelay.Length;
         }
         return frames * 2;
+    }
+}
+
+/// <summary>
+/// Stereo spatial widening without drivers: mid/side expansion plus a short
+/// low-passed crossfeed delay so hard-panned sounds gain an outside-the-head
+/// cue. Mono content (mid only) stays centered and unchanged in level;
+/// non-stereo sources pass through untouched.
+/// </summary>
+internal sealed class StereoWidener : ISampleProvider
+{
+    private readonly ISampleProvider source;
+    private readonly float sideGain;
+    private readonly float[] leftCross;
+    private readonly float[] rightCross;
+    private float leftLow, rightLow;
+    private int cursor;
+
+    public StereoWidener(ISampleProvider source, double width = 1.6)
+    {
+        this.source = source;
+        sideGain = (float)Math.Clamp(width, 1, 2.5);
+        var delay = Math.Max(1, source.WaveFormat.SampleRate * 3 / 10000); // 0.3 ms
+        leftCross = new float[delay];
+        rightCross = new float[delay];
+    }
+
+    public WaveFormat WaveFormat => source.WaveFormat;
+
+    public int Read(float[] buffer, int offset, int count)
+    {
+        var read = source.Read(buffer, offset, count);
+        if (WaveFormat.Channels != 2) return read;
+        for (var i = offset; i + 1 < offset + read; i += 2)
+        {
+            var left = float.IsFinite(buffer[i]) ? buffer[i] : 0;
+            var right = float.IsFinite(buffer[i + 1]) ? buffer[i + 1] : 0;
+            var mid = (left + right) * .5f;
+            var side = (left - right) * .5f * sideGain;
+            leftLow += .25f * (left - leftLow);
+            rightLow += .25f * (right - rightLow);
+            var crossLeft = rightCross[cursor];
+            var crossRight = leftCross[cursor];
+            leftCross[cursor] = leftLow;
+            rightCross[cursor] = rightLow;
+            cursor = (cursor + 1) % leftCross.Length;
+            buffer[i] = Math.Clamp(mid + side + .12f * crossLeft, -1f, 1f);
+            buffer[i + 1] = Math.Clamp(mid - side + .12f * crossRight, -1f, 1f);
+        }
+        return read;
     }
 }

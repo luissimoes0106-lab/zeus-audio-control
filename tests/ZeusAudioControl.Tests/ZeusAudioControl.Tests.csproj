@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/ZeusAudioControl/AudioProcessing.cs" Link="AudioProcessing.cs" />
+    <Compile Include="../../src/ZeusAudioControl/RnNoise.cs" Link="RnNoise.cs" />
     <Compile Include="../../src/ZeusAudioControl/ProfileFile.cs" Link="ProfileFile.cs" />
     <Compile Include="../../src/ZeusAudioControl/RouteSafety.cs" Link="RouteSafety.cs" />
     <Compile Include="../../src/ZeusAudioControl/UpdateFiles.cs" Link="UpdateFiles.cs" />

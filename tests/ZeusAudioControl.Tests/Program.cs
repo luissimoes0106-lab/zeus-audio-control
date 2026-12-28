@@ -668,7 +668,53 @@ var tests = new (string, Action)[]
             Check(loaded.PreferredInput == wireless);
         }
         finally { Directory.Delete(root, true); }
-    })
+    }),
+    ("AI noise reduction attenuates steady noise and falls back cleanly", () =>
+    {
+        var random = new Random(42);
+        float Rms(float[] data, int skip) =>
+            MathF.Sqrt(data.Skip(skip).Select(v => v * v).Average());
+        if (!RnNoiseNative.Available)
+        {
+            // Without rnnoise.dll the stage must be a bit-exact passthrough.
+            var plain = new AiNoiseProvider(new Signal(1, i => .1f * MathF.Sin(i * .1f)), 100);
+            var data = new float[4800];
+            Check(plain.Read(data, 0, data.Length) == data.Length);
+            Check(Math.Abs(data[100] - .1f * MathF.Sin(100 * .1f)) < 1e-6);
+            return;
+        }
+        using var ai = new AiNoiseProvider(
+            new Signal(1, _ => (float)(random.NextDouble() * 2 - 1) * .08f), 100);
+        var noisy = new float[48000 * 2];
+        Check(ai.Read(noisy, 0, noisy.Length) == noisy.Length);
+        // Steady broadband noise at -27 dBFS RMS in, RNNoise output far below.
+        Check(Rms(noisy, 48000) < .015f);
+        Check(ai.VoiceProbability is >= 0 and <= 1);
+    }),
+    ("AI noise profile defaults off and Discord preset enables it", () =>
+    {
+        var baseline = new StudioProfile(4, true, true, true, -46, true, 2, 18);
+        Check(baseline.AiNoise == 0);
+        Check(VoiceRules.Preset("discord", baseline).AiNoise == 70);
+        Check(VoiceRules.Preset("custom", baseline).AiNoise == 0);
+    }),
+    ("Stereo widener keeps mono centered, boosts side and clamps", () =>
+    {
+        var mono = new StereoWidener(new Signal(2, i => .4f * MathF.Sin(i / 2 * .05f)));
+        var data = new float[9600];
+        mono.Read(data, 0, data.Length);
+        for (var i = 4800; i < data.Length; i += 2)
+            Check(Math.Abs(data[i] - data[i + 1]) < .001f);
+        var wide = new StereoWidener(new Signal(2, i => i % 2 == 0 ? .3f : -.3f));
+        var side = new float[9600];
+        wide.Read(side, 0, side.Length);
+        Check(side.Skip(4800).Max(Math.Abs) > .35f);
+        Check(side.All(v => Math.Abs(v) <= 1f));
+        var single = new StereoWidener(new Signal(1, _ => .5f));
+        var one = new float[100];
+        single.Read(one, 0, one.Length);
+        Check(one.All(v => v == .5f));
+    }),
 };
 var failures = 0;
 foreach (var (name, test) in tests)

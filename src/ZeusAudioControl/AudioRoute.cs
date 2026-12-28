@@ -24,11 +24,11 @@ internal sealed class AudioRoute(int outputBufferMilliseconds = 40)
     public void SetTelemetry(bool enabled) => Volatile.Write(ref telemetry, enabled ? 1 : 0);
 
     public Task Run(string inputId, string outputId, RouteKind kind, double[] frequencies, double[] gains, double bass,
-        StudioProfile studio, bool compressor, bool normalize, Action onStarted)
+        StudioProfile studio, bool compressor, bool normalize, Action onStarted, bool spatial = false)
     {
         return Task.Run(() =>
         {
-            try { Pump(inputId, outputId, kind, frequencies, gains, bass, studio, compressor, normalize, onStarted); }
+            try { Pump(inputId, outputId, kind, frequencies, gains, bass, studio, compressor, normalize, onStarted, spatial); }
             finally { stop.Dispose(); }
         });
     }
@@ -42,7 +42,7 @@ internal sealed class AudioRoute(int outputBufferMilliseconds = 40)
     public void SetBypass(bool original) => Volatile.Write(ref bypass, original ? 1 : 0);
 
     private void Pump(string inputId, string outputId, RouteKind kind, double[] frequencies, double[] gains, double bass,
-        StudioProfile studio, bool compressor, bool normalize, Action onStarted)
+        StudioProfile studio, bool compressor, bool normalize, Action onStarted, bool spatial)
     {
         using var deviceList = new MMDeviceEnumerator();
         using var input = deviceList.GetDevice(inputId);
@@ -67,7 +67,7 @@ internal sealed class AudioRoute(int outputBufferMilliseconds = 40)
         {
             var eq = new LocalEq(before, frequencies, gains, bass);
             Volatile.Write(ref Eq, eq);
-            processed = new RouteDynamics(eq, compressor, normalize, .85f, () => Volatile.Read(ref protection));
+            processed = new RouteDynamics(spatial ? new StereoWidener(eq) : eq, compressor, normalize, .85f, () => Volatile.Read(ref protection));
         }
         else
         {
