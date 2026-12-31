@@ -235,7 +235,7 @@ public partial class MainWindow
                     if (!RouteRunning() && ready && _input is not null)
                     {
                         var mount = PageAction(content, L("Montar minha rota", "Set up my route"),
-                            async (source, _) =>
+                            async (source, args) =>
                             {
                                 var button = (Button)source;
                                 button.IsEnabled = false;
