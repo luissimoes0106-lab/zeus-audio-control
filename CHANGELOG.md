@@ -1,5 +1,11 @@
 # Changelog
 
+## Não lançado
+
+- Dashboard reconhece qualquer fone de saída (marca, Bluetooth/USB/cabo, over-ear/earbuds/caixa) e mostra modelo 3D genérico com cor da marca na tela principal, girando suave e arrastável; conectar/desconectar atualiza na hora. Geometria original em código, sem foto/logo de marca e sem precisar de assinatura digital.
+- Bateria automática do fone selecionado: Bluetooth clássico (ex.: JBL) pela propriedade PnP que o Windows popula via HFP e Bluetooth LE pelo GATT; dongle 2.4 GHz/USB/cabo mostram estado honesto de não exposta. Seleção manual BLE continua no Battery Monitor.
+- Primeira abertura neutra para qualquer pessoa: perfis "Voz destacada" (favorito) e "Competitivo", voz padrão moderada, sugestão de EQ pelo fone detectado e dispositivo principal do Windows como padrão. Quem já usa não é alterado; perfis salvos antigos (ex.: "CS2 - Competitivo") continuam reconhecidos.
+
 ## Beta 0.10
 
 - Redução de ruído por IA (RNNoise, BSD-3-Clause) no Smart Voice, com liga/desliga e intensidade; presets Discord/Gaming ligam em 70%, perfis existentes intactos e fallback limpo sem o rnnoise.dll.

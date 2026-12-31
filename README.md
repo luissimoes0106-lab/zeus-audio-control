@@ -6,9 +6,15 @@ Aplicativo offline, gratuito e de código aberto para controlar e processar áud
 
 Requer Windows 10 ou 11 x64. O instalador é por usuário.
 
-## Já vem configurado (Beta 0.10)
+## Fone reconhecido em 3D e bateria
 
-Quem instala pela primeira vez já abre o ZEUS configurado: perfis **Luis - Voz baixa** (favorito) e **CS2 - Competitivo**, equalização e Smart Voice de referência aplicados, e a rota de microfone (headset → ZEUS → **CABLE Input**) pré-selecionada — é só confirmar os endpoints uma vez. Quem já usa o ZEUS não é alterado: nenhum perfil ou ajuste existente é sobrescrito.
+O Dashboard reconhece o fone de saída conectado — qualquer marca (JBL, Sony, HyperX, Redragon etc.), Bluetooth, USB/dongle, cabo ou earbuds — e mostra nome, tipo e um modelo 3D genérico com a cor da marca na tela principal (arraste para girar; ele gira sozinho devagar, respeitando a redução de movimento do Windows). Conectar ou desconectar atualiza na hora.
+
+A bateria aparece quando o Windows a expõe: fones Bluetooth clássicos (ex.: JBL) pelo nível que o Windows lê via HFP e dispositivos Bluetooth LE pelo serviço GATT de bateria. Dongle 2.4 GHz (como o do H510-PRO), USB e cabo não expõem bateria ao Windows — nesses casos o ZEUS mostra o estado honesto, sem inventar número. Detalhes em [docs/HEADSET-3D.md](docs/HEADSET-3D.md).
+
+## Primeira abertura
+
+Quem instala pela primeira vez já abre com perfis neutros prontos (**Voz destacada**, favorito, e **Competitivo**), voz padrão moderada, sugestão de EQ a partir do fone detectado e a rota de microfone (fone → ZEUS → **CABLE Input**) pré-selecionada — é só confirmar os endpoints uma vez. Sem seleção salva, o ZEUS usa o dispositivo principal do Windows. Quem já usa o ZEUS não é alterado: nenhum perfil ou ajuste existente é sobrescrito.
 
 O instalador inclui o componente **VB-CABLE (VB-Audio)**: baixa o pacote padrão oficial de https://vb-audio.com/Cable/, confere o SHA-256 e abre o setup oficial da VB-Audio. O VB-CABLE é **donationware** da VB-Audio (www.vb-cable.com) — doações bem-vindas; o ZEUS não embute nem modifica o driver, e as variantes A+B/C+D não são instaladas. Se já estiver instalado, nada é baixado; se falhar, o ZEUS instala normalmente e avisa. Pode ser preciso reiniciar o Windows após a primeira instalação do driver.
 

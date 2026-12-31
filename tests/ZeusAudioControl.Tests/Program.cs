@@ -424,11 +424,11 @@ var tests = new (string, Action)[]
             var settings = Path.Combine(root, "Beta07");
             Check(FirstRunSeed.EnsureSeed(settings));
             var favorite = ExportedProfile.Load(
-                Path.Combine(settings, "Profiles", "Luis - Voz baixa.json"));
+                Path.Combine(settings, "Profiles", "Voz destacada.json"));
             Check(favorite.Voice == FirstRunSeed.ReferenceVoice);
             Check(favorite.Equalizer!.SequenceEqual(FirstRunSeed.ReferenceEq));
             var competitive = ExportedProfile.Load(
-                Path.Combine(settings, "Profiles", "CS2 - Competitivo.json"));
+                Path.Combine(settings, "Profiles", "Competitivo.json"));
             Check(competitive.Voice == FirstRunSeed.CompetitiveVoice);
             Check(competitive.Equalizer!.SequenceEqual(FirstRunSeed.ReferenceEq));
             Check(ProfileFile.Read<double[]>(Path.Combine(settings, "eq.json"))
@@ -436,13 +436,13 @@ var tests = new (string, Action)[]
             Check(ProfileFile.Read<StudioProfile>(Path.Combine(settings, "studio.json"))
                 == FirstRunSeed.ReferenceVoice);
             Check(File.ReadAllText(Path.Combine(settings, "intelligence.json"))
-                .Contains("Luis - Voz baixa"));
+                .Contains("Voz destacada"));
             // Nada do PC de origem: sem devices.json nem IDs de dispositivo.
             Check(!File.Exists(Path.Combine(settings, "devices.json")));
 
             // Segunda abertura: já semeado = usuário existente, intocado
             // mesmo se ele tiver mudado o perfil depois do seed.
-            var profilePath = Path.Combine(settings, "Profiles", "Luis - Voz baixa.json");
+            var profilePath = Path.Combine(settings, "Profiles", "Voz destacada.json");
             ProfileFile.Write(profilePath,
                 new ExportedProfile(1, FirstRunSeed.ReferenceVoice with { Gain = 3 }, FirstRunSeed.ReferenceEq));
             var changed = File.ReadAllBytes(profilePath);
@@ -714,6 +714,52 @@ var tests = new (string, Action)[]
         var one = new float[100];
         single.Read(one, 0, one.Length);
         Check(one.All(v => v == .5f));
+    }),
+    ("Headset detection recognizes any brand, transport and form", () =>
+    {
+        var jbl = HeadsetInfo.Parse("Fones de ouvido (JBL Tune 510BT)", "Bluetooth");
+        Check(jbl.DisplayName == "JBL Tune 510BT" && jbl.Brand == "JBL");
+        Check(jbl.Transport == HeadsetLink.Bluetooth && jbl.BatteryMayBeAvailable);
+        Check(jbl.Form == HeadsetForm.OverEar && !jbl.IsH510);
+
+        var h510 = HeadsetInfo.Parse("Headset (2- H510-PRO USB)", "USB");
+        Check(h510.DisplayName == "H510-PRO USB" && h510.IsH510 && h510.Brand == "Redragon");
+        Check(h510.Transport == HeadsetLink.Usb && !h510.BatteryMayBeAvailable);
+
+        var buds = HeadsetInfo.Parse("Fones de ouvido (Galaxy Buds2 Pro)", null);
+        Check(buds.Form == HeadsetForm.Earbuds && buds.Brand == "Samsung");
+
+        var cable = HeadsetInfo.Parse("CABLE Input (VB-Audio Virtual Cable)", "USB");
+        Check(cable.IsVirtual && !cable.BatteryMayBeAvailable);
+
+        var speaker = HeadsetInfo.Parse("Alto-falantes (Realtek(R) Audio)", "HD Audio");
+        Check(speaker.Form == HeadsetForm.Speaker && speaker.Transport == HeadsetLink.Wired);
+
+        var wired = HeadsetInfo.Parse("Fones de ouvido (HyperX Cloud III)", "HD Audio");
+        Check(wired.Brand == "HyperX" && wired.Form == HeadsetForm.OverEar);
+        Check(HeadsetInfo.Parse(null, null).DisplayName.Length > 0);
+    }),
+    ("Headset battery matching pairs endpoint and Bluetooth names", () =>
+    {
+        Check(HeadsetInfo.NamesMatch("JBL Tune 510BT", "JBL Tune 510BT Hands-Free AG"));
+        Check(HeadsetInfo.NamesMatch("Fones de ouvido (JBL Tune 510BT)", "JBL Tune 510BT"));
+        Check(HeadsetInfo.NamesMatch("WH-1000XM5", "wh-1000xm5"));
+        Check(!HeadsetInfo.NamesMatch("JBL Tune 510BT", "Sony WH-1000XM5 Hands-Free AG"));
+        Check(!HeadsetInfo.NamesMatch("", "JBL Tune 510BT"));
+        Check(IntelligenceRules.BatteryPercent(87) == 87);
+        Check(IntelligenceRules.BatteryPercent(140) is null);
+    }),
+    ("First-run suggestion follows the detected headset", () =>
+    {
+        var buds = HeadsetInfo.FirstRunSuggestion(
+            HeadsetInfo.Parse("Fones de ouvido (Galaxy Buds2 Pro)", "Bluetooth"));
+        Check(buds.EqPreset == "music" && buds.NotePt.Contains("Galaxy Buds2 Pro"));
+        var gaming = HeadsetInfo.FirstRunSuggestion(
+            HeadsetInfo.Parse("Headset (HyperX Cloud III Wireless)", "USB"));
+        Check(gaming.EqPreset == "fps");
+        var virtualOut = HeadsetInfo.FirstRunSuggestion(
+            HeadsetInfo.Parse("CABLE Input (VB-Audio Virtual Cable)", null));
+        Check(virtualOut.EqPreset == "flat");
     }),
 };
 var failures = 0;

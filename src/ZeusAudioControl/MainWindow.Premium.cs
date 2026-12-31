@@ -192,11 +192,13 @@ public partial class MainWindow
         panel.Children.Add(new Border { Style = (Style)FindResource("Card"), Child = group });
     }
 
+    // Bateria automática do fone selecionado (Bluetooth clássico/BLE);
+    // a seleção manual BLE continua na página Battery Monitor.
     private async Task RefreshDashboardBattery()
     {
-        if (_dashboardRefreshBusy || _closing || !OverviewPanel.IsVisible || string.IsNullOrEmpty(_intelligence.BatteryId)) return;
+        if (_dashboardRefreshBusy || _closing || !OverviewPanel.IsVisible) return;
         _dashboardRefreshBusy = true;
-        try { await ShowBatteryStatus(DashboardBattery, _premiumLifetime.Token); }
+        try { await RefreshHeadsetBattery(); }
         finally { _dashboardRefreshBusy = false; }
     }
 
@@ -300,6 +302,8 @@ public partial class MainWindow
         if (PageTitle.Text != "Dashboard" || dashboard.Background != FindResource("ActiveSurface") ||
             DashboardMixer.Children.Count != 1 || DashboardEq.ActualHeight <= 0)
             throw new InvalidOperationException("The dashboard, page selection or mixer preview did not render.");
+        if (HeadsetName.Text.Length == 0 || HeadsetBattery.Text.Length == 0)
+            throw new InvalidOperationException("The headset card did not render on the dashboard.");
         if (_homeModeButtons.Count != HomeModes.All.Length ||
             _jogarOptionButtons.Count != HomeModes.JogarOptions.Length || _homeStatus is null ||
             OverviewPanel.Children[0] is not Border { Child: StackPanel })

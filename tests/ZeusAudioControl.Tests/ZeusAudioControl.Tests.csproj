@@ -19,6 +19,7 @@
     <Compile Include="../../src/ZeusAudioControl/HomeModes.cs" Link="HomeModes.cs" />
     <Compile Include="../../src/ZeusAudioControl/Persistence.cs" Link="Persistence.cs" />
     <Compile Include="../../src/ZeusAudioControl/H510Diagnostics.cs" Link="H510Diagnostics.cs" />
+    <Compile Include="../../src/ZeusAudioControl/HeadsetInfo.cs" Link="HeadsetInfo.cs" />
     <PackageReference Include="NAudio.Core" Version="2.2.1" />
   </ItemGroup>
 </Project>

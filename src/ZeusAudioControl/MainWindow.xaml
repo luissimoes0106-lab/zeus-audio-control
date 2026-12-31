@@ -101,10 +101,17 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="1.3*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <Border Style="{StaticResource Card}" Background="{StaticResource HeroSurface}" BorderBrush="#743341" Margin="0,0,8,10">
               <DockPanel>
-                <Image Source="ZEUS-Logo.png" Width="76" Height="76" DockPanel.Dock="Right" Margin="7,0,0,0"/>
+                <StackPanel DockPanel.Dock="Right" Width="248" Margin="7,0,0,0">
+                  <zeus:HeadsetView3D x:Name="HeadsetView" Height="168"
+                    AutomationProperties.Name="Visualização 3D do fone detectado"/>
+                  <TextBlock Name="HeadsetBattery" Foreground="{StaticResource Signal}"
+                    FontSize="12" HorizontalAlignment="Center" TextAlignment="Center" Margin="0"/>
+                </StackPanel>
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock FontSize="25" FontWeight="Bold"><Run Text="Bem-vindo ao "/><Run Text="ZEUS" Foreground="#FF526D"/></TextBlock>
                   <TextBlock Text="Controle de áudio, voz e desempenho" Foreground="{StaticResource Secondary}"/>
+                  <TextBlock Name="HeadsetName" FontSize="19" FontWeight="SemiBold" Margin="0,10,0,0"/>
+                  <TextBlock Name="HeadsetMeta" Foreground="{StaticResource Secondary}" FontSize="12" Margin="0"/>
                   <TextBlock Name="DeviceStatus" Foreground="{StaticResource Signal}" FontSize="12" Margin="0,4,0,0"/>
                 </StackPanel>
               </DockPanel>
