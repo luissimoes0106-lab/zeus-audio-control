@@ -4,9 +4,10 @@ using System.Windows.Media.Media3D;
 namespace ZeusAudioControl;
 
 // Geometria 3D original, gerada em código (sem assets de marca):
-// headset over-ear realista (arco acolchoado segmentado, sliders e
-// yokes metálicos, conchas ovais com almofada profunda, anel de detalhe
-// e microfone boom com espuma), variante do H510-PRO, earbuds e caixa
+// headset over-ear realista (arco acolchoado, sliders e yokes
+// metálicos, conchas com almofada profunda e microfone boom com
+// espuma), variante do H510-PRO (conchas redondas, almofada vermelha
+// interna do arco e boom fino e longo), earbuds e caixa
 // de som. Normais suaves calculadas por vértice para sombreamento
 // contínuo no Viewport3D do WPF; não precisa de assinatura digital
 // nem de driver.
@@ -148,108 +149,190 @@ internal static class HeadsetGeometry
     private static IReadOnlyDictionary<Surface, MeshGeometry3D> Build(bool wireless)
     {
         var parts = EmptyParts();
-        var width = wireless ? 1.42 : 1.36;
+        var width = wireless ? 1.38 : 1.36;
 
-        // Arco principal: casca espessa e larga, faixa metálica interna,
-        // almofada segmentada em 5 gomos e costura na cor da marca.
-        Arc(parts[Surface.Shell], width, 1.72, .165, .37, .03, Math.PI - .03);
-        Arc(parts[Surface.Metal], width - .015, 1.72, .05, .345, .18, Math.PI - .18);
-        for (var pad = 0; pad < 5; pad++)
+        // Arco principal: casca preta fosca por fora e faixa metálica
+        // interna. No H510-PRO a almofada do arco é vermelha por dentro
+        // (tecido mesh), contínua de ponta a ponta — é o detalhe que
+        // mais identifica o fone de frente. No genérico, almofada
+        // segmentada escura com costura na cor da marca.
+        Arc(parts[Surface.Shell], width, 1.72, .155, .35, .03, Math.PI - .03);
+        Arc(parts[Surface.Metal], width - .015, 1.72, .05, .33, .18, Math.PI - .18);
+        if (wireless)
         {
-            var from = .62 + pad * .40;
-            Arc(parts[Surface.Cushion], width - .11, 1.62, .135, .315, from, from + .30);
+            Arc(parts[Surface.Trim], width - .12, 1.60, .125, .30, .48, Math.PI - .48);
+            Arc(parts[Surface.Cushion], width - .20, 1.52, .07, .26, .70, Math.PI - .70);
         }
-        Arc(parts[Surface.Trim], width - .02, 1.72, .175, .02, .35, Math.PI - .35, .335);
-        Arc(parts[Surface.Trim], width - .02, 1.72, .175, .02, .35, Math.PI - .35, -.335);
+        else
+        {
+            for (var pad = 0; pad < 5; pad++)
+            {
+                var from = .62 + pad * .40;
+                Arc(parts[Surface.Cushion], width - .11, 1.62, .135, .315, from, from + .30);
+            }
+            Arc(parts[Surface.Trim], width - .02, 1.72, .165, .02, .35, Math.PI - .35, .325);
+            Arc(parts[Surface.Trim], width - .02, 1.72, .165, .02, .35, Math.PI - .35, -.325);
+        }
 
         foreach (var side in new[] { -1, 1 })
         {
-            var centerY = -.62;
+            var centerY = wireless ? -.60 : -.62;
             var centerZ = .035;
 
             // Slider vertical metálico saindo da ponta do arco.
             BoxMesh(parts[Surface.Metal], side * (width + .01), .02, 0, .075, .26, .11, .035);
             BoxMesh(parts[Surface.Shell], side * (width + .01), .30, 0, .11, .13, .16, .05);
 
-            // Yoke em garfo: dois braços curvos (frente/trás) até os
-            // pivôs da concha, como num headset gamer real.
+            // Yoke metálico: no H510-PRO são braços finos que descem
+            // rente à concha até pivôs frontais/traseiros curtos; no
+            // genérico, garfo mais aberto.
+            var forkZ = wireless ? .46 : .58;
+            var forkY = wireless ? -.46 : -.52;
             foreach (var front in new[] { 1, -1 })
             {
                 Pipe(parts[Surface.Metal],
                     [new(side * (width + .03), -.10, front * .05),
-                     new(side * (width + .16), -.22, front * .34),
-                     new(side * (width + .30), -.40, front * .55),
-                     new(side * (width + .34), -.52, front * .58)], .058);
-                // Pivô: disco metálico + tampa na cor da marca.
+                     new(side * (width + .18), -.24, front * (forkZ - .16)),
+                     new(side * (width + .30), forkY + .10, front * forkZ),
+                     new(side * (width + .33), forkY, front * forkZ)],
+                    wireless ? .05 : .058);
                 Pipe(parts[Surface.Metal],
-                    [new(side * (width + .26), -.52, front * .58),
-                     new(side * (width + .42), -.52, front * .58)], .095);
+                    [new(side * (width + .25), forkY, front * forkZ),
+                     new(side * (width + .41), forkY, front * forkZ)], .09);
                 Pipe(parts[Surface.Trim],
-                    [new(side * (width + .42), -.52, front * .58),
-                     new(side * (width + .47), -.52, front * .58)], .055);
+                    [new(side * (width + .41), forkY, front * forkZ),
+                     new(side * (width + .46), forkY, front * forkZ)], .05);
             }
-
-            // Concha oval alta com profundidade: corpo, anel de detalhe
-            // na cor da marca e tampa externa em domo.
-            Oval(parts[Surface.Shell], side, centerY, centerZ,
-                [(width - .10, .78, .58), (width + .02, .90, .68),
-                 (width + .28, .94, .71), (width + .46, .88, .66)]);
-            Oval(parts[Surface.Trim], side, centerY, centerZ,
-                [(width + .455, .885, .665), (width + .50, .865, .645)]);
-            Oval(parts[Surface.Shell], side, centerY, centerZ,
-                [(width + .50, .86, .64), (width + .60, .76, .56),
-                 (width + .66, .58, .42), (width + .68, .34, .24),
-                 (width + .68, 0, 0)]);
-
-            // Almofada profunda em formato de rosca (cushion) e cavidade
-            // interna com a tela do driver recuada.
-            Oval(parts[Surface.Cushion], side, centerY, centerZ,
-                [(width + .06, .84, .62), (width - .10, .90, .67),
-                 (width - .28, .89, .66), (width - .40, .80, .58),
-                 (width - .44, .64, .44), (width - .40, .52, .34),
-                 (width - .28, .47, .30)]);
-            Oval(parts[Surface.Inset], side, centerY, centerZ,
-                [(width - .27, .48, .31), (width - .22, .38, .24),
-                 (width - .20, 0, 0)]);
-            Oval(parts[Surface.Trim], side, centerY, centerZ,
-                [(width - .285, .50, .325), (width - .30, .485, .31)]);
 
             if (wireless)
             {
-                // Linhas de detalhe na tampa externa, roda de volume e
-                // botão na parte inferior da concha direita.
-                var cap = side * (width + .685);
-                Pipe(parts[Surface.Trim], [new(cap, -.88, -.18), new(cap, -.62, -.05), new(cap, -.40, .20)], .018);
-                Pipe(parts[Surface.Trim], [new(cap, -.89, -.02), new(cap, -.65, .10), new(cap, -.48, .25)], .014);
+                // Concha do H510-PRO: grande e quase redonda (driver de
+                // 53 mm), tampa externa fosca e achatada, anel fino na
+                // cor da marca na borda e anel luminoso na tampa (sem
+                // logo). Almofada de tecido grossa e redonda, com a
+                // tela do driver recuada e anéis de mesh.
+                Oval(parts[Surface.Shell], side, centerY, centerZ,
+                    [(width - .08, .74, .66), (width + .04, .84, .76),
+                     (width + .30, .87, .79), (width + .48, .82, .74)]);
+                Oval(parts[Surface.Trim], side, centerY, centerZ,
+                    [(width + .475, .825, .745), (width + .51, .805, .725)]);
+                Oval(parts[Surface.Shell], side, centerY, centerZ,
+                    [(width + .51, .80, .72), (width + .62, .68, .60),
+                     (width + .68, .48, .42), (width + .70, .26, .22),
+                     (width + .70, 0, 0)]);
+                Ring(parts[Surface.Trim], side * (width + .695), centerY, centerZ, .40, .35, .016);
+
+                Oval(parts[Surface.Cushion], side, centerY, centerZ,
+                    [(width + .04, .80, .72), (width - .12, .86, .78),
+                     (width - .30, .85, .77), (width - .42, .76, .68),
+                     (width - .46, .60, .52), (width - .42, .48, .40),
+                     (width - .30, .43, .35)]);
+                Oval(parts[Surface.Inset], side, centerY, centerZ,
+                    [(width - .29, .44, .36), (width - .24, .34, .27),
+                     (width - .22, 0, 0)]);
+                Oval(parts[Surface.Metal], side, centerY, centerZ,
+                    [(width - .305, .37, .30), (width - .285, .37, .30)]);
+                Oval(parts[Surface.Metal], side, centerY, centerZ,
+                    [(width - .29, .25, .20), (width - .27, .25, .20)]);
+
+                // Controles na borda inferior: roda de volume e botão
+                // na concha direita, LED/USB-C na esquerda.
                 if (side > 0)
                 {
                     Pipe(parts[Surface.Metal],
-                        [new(side * (width + .30), -1.42, -.30),
-                         new(side * (width + .46), -1.42, -.30)], .11);
-                    Pipe(parts[Surface.Trim],
-                        [new(side * (width + .20), -1.50, .18),
-                         new(side * (width + .34), -1.50, .18)], .045);
+                        [new(side * (width + .28), -1.36, -.34),
+                         new(side * (width + .44), -1.36, -.34)], .105);
+                    Pipe(parts[Surface.Shell],
+                        [new(side * (width + .18), -1.44, .16),
+                         new(side * (width + .32), -1.44, .16)], .05);
                 }
+                else
+                {
+                    Pipe(parts[Surface.Trim],
+                        [new(side * (width + .20), -1.42, .22),
+                         new(side * (width + .30), -1.42, .22)], .035);
+                }
+            }
+            else
+            {
+                // Concha oval alta com profundidade: corpo, anel de
+                // detalhe na cor da marca e tampa externa em domo.
+                Oval(parts[Surface.Shell], side, centerY, centerZ,
+                    [(width - .10, .78, .58), (width + .02, .90, .68),
+                     (width + .28, .94, .71), (width + .46, .88, .66)]);
+                Oval(parts[Surface.Trim], side, centerY, centerZ,
+                    [(width + .455, .885, .665), (width + .50, .865, .645)]);
+                Oval(parts[Surface.Shell], side, centerY, centerZ,
+                    [(width + .50, .86, .64), (width + .60, .76, .56),
+                     (width + .66, .58, .42), (width + .68, .34, .24),
+                     (width + .68, 0, 0)]);
+
+                // Almofada profunda em formato de rosca (cushion) e
+                // cavidade interna com a tela do driver recuada.
+                Oval(parts[Surface.Cushion], side, centerY, centerZ,
+                    [(width + .06, .84, .62), (width - .10, .90, .67),
+                     (width - .28, .89, .66), (width - .40, .80, .58),
+                     (width - .44, .64, .44), (width - .40, .52, .34),
+                     (width - .28, .47, .30)]);
+                Oval(parts[Surface.Inset], side, centerY, centerZ,
+                    [(width - .27, .48, .31), (width - .22, .38, .24),
+                     (width - .20, 0, 0)]);
+                Oval(parts[Surface.Trim], side, centerY, centerZ,
+                    [(width - .285, .50, .325), (width - .30, .485, .31)]);
             }
         }
 
-        // Microfone boom articulado na concha esquerda: base metálica,
-        // haste curva, anel de detalhe e cápsula com espuma.
-        Pipe(parts[Surface.Metal],
-            [new(-width - .32, -1.02, .40), new(-width - .20, -1.14, .58),
-             new(-width - .08, -1.22, .72)], .09);
-        Pipe(parts[Surface.Shell],
-            [new(-width - .08, -1.22, .72), new(-1.28, -1.34, .94),
-             new(-1.05, -1.42, 1.16), new(-.82, -1.46, 1.36),
-             new(-.66, -1.47, 1.48)], .052);
-        Pipe(parts[Surface.Trim],
-            [new(-.72, -1.465, 1.43), new(-.64, -1.47, 1.50)], .062);
-        Ellipsoid(parts[Surface.Inset],
-            new Point3D(-.46, -1.48, 1.64), new Vector3D(.62, -.03, .55), .30, .135);
-        Ellipsoid(parts[Surface.Trim],
-            new Point3D(-.60, -1.475, 1.53), new Vector3D(.62, -.03, .55), .07, .10);
+        // Microfone boom removível na concha esquerda. No H510-PRO ele
+        // é fino, flexível e longo: desce da concha e termina com a
+        // espuma perto do centro, abaixo do fone. No genérico, boom
+        // articulado mais curto.
+        if (wireless)
+        {
+            Pipe(parts[Surface.Metal],
+                [new(-width - .30, -1.00, .42), new(-width - .18, -1.12, .60),
+                 new(-width - .06, -1.20, .74)], .085);
+            Pipe(parts[Surface.Shell],
+                [new(-width - .06, -1.20, .74), new(-1.24, -1.34, .98),
+                 new(-.96, -1.44, 1.22), new(-.62, -1.50, 1.42),
+                 new(-.34, -1.53, 1.54)], .042);
+            Pipe(parts[Surface.Trim],
+                [new(-.40, -1.525, 1.50), new(-.30, -1.53, 1.56)], .055);
+            Ellipsoid(parts[Surface.Inset],
+                new Point3D(-.08, -1.54, 1.66), new Vector3D(.85, -.02, .45), .34, .14);
+        }
+        else
+        {
+            Pipe(parts[Surface.Metal],
+                [new(-width - .32, -1.02, .40), new(-width - .20, -1.14, .58),
+                 new(-width - .08, -1.22, .72)], .09);
+            Pipe(parts[Surface.Shell],
+                [new(-width - .08, -1.22, .72), new(-1.28, -1.34, .94),
+                 new(-1.05, -1.42, 1.16), new(-.82, -1.46, 1.36),
+                 new(-.66, -1.47, 1.48)], .052);
+            Pipe(parts[Surface.Trim],
+                [new(-.72, -1.465, 1.43), new(-.64, -1.47, 1.50)], .062);
+            Ellipsoid(parts[Surface.Inset],
+                new Point3D(-.46, -1.48, 1.64), new Vector3D(.62, -.03, .55), .30, .135);
+            Ellipsoid(parts[Surface.Trim],
+                new Point3D(-.60, -1.475, 1.53), new Vector3D(.62, -.03, .55), .07, .10);
+        }
 
         return Frozen(parts);
+    }
+
+    // Anel elíptico no plano da concha (anel luminoso da tampa).
+    private static void Ring(MeshGeometry3D mesh, double x, double cy, double cz,
+        double radiusY, double radiusZ, double tube)
+    {
+        var points = new Point3D[25];
+        for (var i = 0; i < points.Length; i++)
+        {
+            var angle = 2 * Math.PI * i / (points.Length - 1);
+            points[i] = new Point3D(x,
+                cy + radiusY * Math.Cos(angle),
+                cz + radiusZ * Math.Sin(angle));
+        }
+        Pipe(mesh, points, tube);
     }
 
     private static void Arc(MeshGeometry3D mesh, double x, double y, double thickness,
