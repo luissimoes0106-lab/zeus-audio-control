@@ -26,14 +26,31 @@ jobs:
       - name: Build RNNoise (AI noise reduction)
         shell: pwsh
         run: |
-          cmake -S third_party/rnnoise -B build/rnnoise -A x64
+          # RNNoise C code uses VLAs and M_PI, which MSVC rejects; build with
+          # the MinGW-w64 GCC preinstalled on the runner instead.
+          $gcc = (Get-Command gcc -ErrorAction SilentlyContinue).Source
+          if (!$gcc) {
+            foreach ($candidate in @('C:\msys64\mingw64\bin\gcc.exe', 'C:\mingw64\bin\gcc.exe', 'C:\ProgramData\chocolatey\lib\mingw\tools\install\mingw64\bin\gcc.exe')) {
+              if (Test-Path $candidate) { $gcc = $candidate; break }
+            }
+          }
+          if (!$gcc) { throw "MinGW-w64 gcc not found on runner" }
+          $machine = & $gcc -dumpmachine
+          Write-Host "Using gcc: $gcc ($machine)"
+          if ($machine -notmatch 'x86_64') { throw "gcc is not x86_64: $machine" }
+          cmake -S third_party/rnnoise -B build/rnnoise -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_C_COMPILER=$gcc" "-DCMAKE_C_FLAGS=-DWIN32 -D_USE_MATH_DEFINES" "-DCMAKE_SHARED_LINKER_FLAGS=-static-libgcc"
           if ($LASTEXITCODE -ne 0) { throw "RNNoise cmake configure failed" }
-          cmake --build build/rnnoise --config Release
+          cmake --build build/rnnoise
           if ($LASTEXITCODE -ne 0) { throw "RNNoise build failed" }
-          $dll = Get-ChildItem build/rnnoise -Recurse -Filter rnnoise.dll | Select-Object -First 1
+          $dll = Get-ChildItem build/rnnoise -Recurse -Filter *rnnoise*.dll | Select-Object -First 1
           if (!$dll) { throw "rnnoise.dll was not produced" }
           Copy-Item $dll.FullName dist/portable/rnnoise.dll
           if (!(Test-Path dist/portable/rnnoise.dll)) { throw "rnnoise.dll missing from dist/portable" }
+          $objdump = Join-Path (Split-Path $gcc) 'objdump.exe'
+          if (Test-Path $objdump) {
+            $exports = & $objdump -p dist/portable/rnnoise.dll | Select-String 'rnnoise_create'
+            if (!$exports) { throw "rnnoise_create not exported from rnnoise.dll" }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: portable-executable
