@@ -66,9 +66,9 @@ internal static class HomeModes
         [JogarOption.Competitivo, JogarOption.Equilibrado, JogarOption.Imersivo];
 
     // Resolve a opção do Jogar sobre o ajuste vigente e a biblioteca salva.
-    // 1 Competitivo: perfil salvo "CS2 - Competitivo" (voz + EQ dele);
+    // 1 Competitivo: perfil salvo "Competitivo" (ou o antigo "CS2 - Competitivo");
     //   sem ele, preset Gaming Voice derivado + EQ FPS.
-    // 2 Equilibrado: perfil favorito intacto (ex.: "Luis - Voz baixa");
+    // 2 Equilibrado: perfil favorito intacto (ex.: "Voz destacada");
     //   sem favorito, o ajuste atual intacto. EQ do perfil se houver,
     //   senao overlay FPS.
     // 3 Imersivo: perfil salvo com nome imersivo/filme se existir; senao
@@ -82,6 +82,7 @@ internal static class HomeModes
             case JogarOption.Competitivo:
             {
                 var saved = library.FirstOrDefault(profile =>
+                    string.Equals(profile.Title, "Competitivo", StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(profile.Title, "CS2 - Competitivo", StringComparison.OrdinalIgnoreCase));
                 return saved is not null
                     ? new(option, JogarOptionSource.SavedProfile, saved.Title, saved.Voice,

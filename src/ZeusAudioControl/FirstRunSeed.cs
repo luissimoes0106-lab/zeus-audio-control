@@ -4,10 +4,11 @@ using System.Text.Json;
 namespace ZeusAudioControl;
 
 /// <summary>
-/// Seed de primeira abertura para usuário novo: o ZEUS já abre configurado
-/// com a equalização e a voz de referência do Luis (perfis "Luis - Voz
-/// baixa", favorito, e "CS2 - Competitivo"), sem o usuário precisar montar
-/// nada na mão.
+/// Seed de primeira abertura para usuário novo: o ZEUS já abre com
+/// perfis neutros prontos ("Voz destacada", favorito, e "Competitivo")
+/// e uma voz padrão moderada — nada com nome/ajuste pessoal de quem
+/// desenvolveu. A configuração a partir do fone detectado (sugestão de
+/// EQ e rota) é montada na abertura, ver HeadsetInfo.FirstRunSuggestion.
 ///
 /// Garantias:
 /// - Só roda quando NÃO existe nenhum dado salvo (nem na pasta atual, nem
@@ -21,20 +22,21 @@ namespace ZeusAudioControl;
 /// </summary>
 internal static class FirstRunSeed
 {
-    public const string FavoriteProfileTitle = "Luis - Voz baixa";
-    public const string CompetitiveProfileTitle = "CS2 - Competitivo";
+    public const string FavoriteProfileTitle = "Voz destacada";
+    public const string CompetitiveProfileTitle = "Competitivo";
 
     // EQ de referência (14 valores: 10 bandas + BassBoost/Low/Mid/High),
     // o mesmo nos dois perfis e no eq.json padrão.
     public static readonly double[] ReferenceEq =
         [-5, -4, -3, -2, 0, 2, 4, 4, 2, 0, 0, 0, 0, 0];
 
-    // Smart Voice de referência para voz baixa: ganho alto, gate em -50,
-    // compressor -28 dBFS 4:1 e presença +6.
+    // Smart Voice neutro de primeira abertura: ganho moderado (não é o
+    // ajuste de voz baixa de ninguém), gate em -48, compressor -24 dBFS
+    // 3:1 e presença +4. Quem fala baixo sobe o ganho em Smart Voice.
     public static readonly StudioProfile ReferenceVoice = new(
-        Gain: 24, Enabled: true, HighPass: true, Gate: true, Threshold: -50,
-        Compressor: true, Presence: 6, Noise: 35.6056338028169, Attack: 4,
-        Hold: 80, Release: 160, CompressorThreshold: -28, Ratio: 4,
+        Gain: 10, Enabled: true, HighPass: true, Gate: true, Threshold: -48,
+        Compressor: true, Presence: 4, Noise: 30, Attack: 4,
+        Hold: 80, Release: 160, CompressorThreshold: -24, Ratio: 3,
         Shield: true, AutomaticGain: true, Limiter: 0.35);
 
     public static readonly StudioProfile CompetitiveVoice = new(

@@ -104,7 +104,7 @@ public partial class MainWindow
     private void AboutZeus_Click(object sender, RoutedEventArgs e)
     {
         var (window, body) = BrandWindow(L("Atualizações do ZEUS", "ZEUS updates"));
-        body.Children.Add(new TextBlock { Text = "ZEUS Audio Control · Beta 0.10", FontWeight = FontWeights.SemiBold });
+        body.Children.Add(new TextBlock { Text = "ZEUS Audio Control · Beta 0.11", FontWeight = FontWeights.SemiBold });
         var releases = new Button
         {
             Content = L("Ver versões no GitHub", "View releases on GitHub"),

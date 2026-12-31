@@ -21,38 +21,49 @@ public partial class MainWindow
         return entries.Select(device => new BatteryDevice(device.Id, device.Name)).ToArray();
     }
 
+    // Percentual de bateria BLE (GATT) de um dispositivo pareado, ou
+    // null quando o hardware não expõe o serviço de bateria.
+    private async Task<int?> ReadBleBatteryPercent(string deviceId, CancellationToken token)
+    {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763) ||
+            string.IsNullOrEmpty(deviceId))
+            return null;
+        using var device = await BluetoothLEDevice.FromIdAsync(deviceId).AsTask(token);
+        if (device is null) return null;
+        var services = await device.GetGattServicesForUuidAsync(GattServiceUuids.Battery, BluetoothCacheMode.Cached).AsTask(token);
+        try
+        {
+            if (services.Status != GattCommunicationStatus.Success) return null;
+            foreach (var service in services.Services)
+            {
+                token.ThrowIfCancellationRequested();
+                var characteristics = await service.GetCharacteristicsForUuidAsync(GattCharacteristicUuids.BatteryLevel, BluetoothCacheMode.Cached).AsTask(token);
+                if (characteristics.Status != GattCommunicationStatus.Success) continue;
+                foreach (var characteristic in characteristics.Characteristics)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var result = await characteristic.ReadValueAsync(BluetoothCacheMode.Uncached).AsTask(token);
+                    if (result.Status != GattCommunicationStatus.Success || result.Value.Length != 1) continue;
+                    using var reader = DataReader.FromBuffer(result.Value);
+                    if (IntelligenceRules.BatteryPercent(reader.ReadByte()) is { } percent)
+                        return percent;
+                }
+            }
+            return null;
+        }
+        finally { foreach (var service in services.Services) service.Dispose(); }
+    }
+
     private async Task<string> BatteryStatus(CancellationToken token)
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763) || string.IsNullOrEmpty(_intelligence.BatteryId))
             return L("Bateria indisponível · selecione um dispositivo BLE.", "Battery unavailable · select a BLE device.");
         using var device = await BluetoothLEDevice.FromIdAsync(_intelligence.BatteryId).AsTask(token);
         if (device is null) return L("Dispositivo Bluetooth indisponível.", "Bluetooth device unavailable.");
-        var services = await device.GetGattServicesForUuidAsync(GattServiceUuids.Battery, BluetoothCacheMode.Cached).AsTask(token);
-        try
-        {
-            if (services.Status == GattCommunicationStatus.Success)
-            {
-                foreach (var service in services.Services)
-                {
-                    token.ThrowIfCancellationRequested();
-                    var characteristics = await service.GetCharacteristicsForUuidAsync(GattCharacteristicUuids.BatteryLevel, BluetoothCacheMode.Cached).AsTask(token);
-                    if (characteristics.Status != GattCommunicationStatus.Success) continue;
-                    foreach (var characteristic in characteristics.Characteristics)
-                    {
-                        token.ThrowIfCancellationRequested();
-                        var result = await characteristic.ReadValueAsync(BluetoothCacheMode.Uncached).AsTask(token);
-                        if (result.Status != GattCommunicationStatus.Success || result.Value.Length != 1) continue;
-                        using var reader = DataReader.FromBuffer(result.Value);
-                        if (IntelligenceRules.BatteryPercent(reader.ReadByte()) is { } percent)
-                            return L($"{device.Name} · bateria {percent}% (Bluetooth LE)", $"{device.Name} · battery {percent}% (Bluetooth LE)");
-                    }
-                }
-            }
-            if (services.Status == GattCommunicationStatus.Success && services.Services.Count == 0)
-                return L($"{device.Name} · serviço de bateria BLE incompatível.", $"{device.Name} · incompatible BLE battery service.");
-            return L($"{device.Name} · bateria indisponível no hardware.", $"{device.Name} · hardware battery unavailable.");
-        }
-        finally { foreach (var service in services.Services) service.Dispose(); }
+        var percent = await ReadBleBatteryPercent(_intelligence.BatteryId, token);
+        return percent is { } value
+            ? L($"{device.Name} · bateria {value}% (Bluetooth LE)", $"{device.Name} · battery {value}% (Bluetooth LE)")
+            : L($"{device.Name} · bateria indisponível no hardware.", $"{device.Name} · hardware battery unavailable.");
     }
 
     private async Task ShowBatteryStatus(TextBlock status, CancellationToken token)

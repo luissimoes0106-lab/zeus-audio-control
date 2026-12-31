@@ -157,8 +157,10 @@ public partial class MainWindow : Window
             InputDevices.ItemsSource = capture.Select(Choice).ToArray();
             UpdateRouteChoices(capture, render, routeInput, routeOutput);
             _signature = string.Join("|", render.Concat(capture).Select(d => d.ID).OrderBy(id => id));
-            OutputDevices.SelectedItem = FindChoice(OutputDevices, previousOutput, fallback: true);
-            InputDevices.SelectedItem = FindChoice(InputDevices, previousInput, fallback: true);
+            OutputDevices.SelectedItem = FindChoice(OutputDevices, previousOutput, fallback: true,
+                DefaultEndpointId(DataFlow.Render));
+            InputDevices.SelectedItem = FindChoice(InputDevices, previousInput, fallback: true,
+                DefaultEndpointId(DataFlow.Capture));
             UpdateDeviceStatus();
         }
         catch (Exception ex)
@@ -172,15 +174,11 @@ public partial class MainWindow : Window
         ShowAliases();
         UpdateDashboard();
         ApplyHeadsetTransport();
+        UpdateHeadsetCard();
     }
 
-    private void UpdateDeviceStatus()
-    {
-        var found = _ownedDevices.Any(IsHeadset);
-        DeviceStatus.Text = T(found
-            ? "H510 Pro detectado nas interfaces de áudio do Windows."
-            : "Modo universal: selecione qualquer dispositivo de áudio ativo.");
-    }
+    // Status genérico: qualquer fone reconhecido, não só o H510.
+    private void UpdateDeviceStatus() => UpdateHeadsetCard();
 
     private void Refresh_Click(object sender, RoutedEventArgs e) { if (_testCapture is null && _stereoPlayer is null) RefreshDevices(); }
 
@@ -194,6 +192,7 @@ public partial class MainWindow : Window
         SyncOutput();
         ShowAliases();
         UpdateDashboard();
+        UpdateHeadsetCard();
     }
 
     private void InputDevices_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -484,11 +483,29 @@ public partial class MainWindow : Window
             Footer.Text = T("Seleção salva neste computador.");
         } catch (Exception ex) { Footer.Text = ex.Message; }
     }
-    private static DeviceChoice? FindChoice(ComboBox box, string? id, bool fallback)
+    // Sem seleção salva, o padrão é o dispositivo principal do Windows
+    // (o fone que a pessoa já usa), depois um headset conhecido e só
+    // então o primeiro da lista. Vale para qualquer marca, não só H510.
+    private string? DefaultEndpointId(DataFlow flow)
     {
-        var choices = box.Items.OfType<DeviceChoice>();
+        try
+        {
+            using var standard = _enumerator.GetDefaultAudioEndpoint(flow, Role.Multimedia);
+            return standard.ID;
+        }
+        catch (Exception error) when (error is not OutOfMemoryException) { return null; }
+    }
+
+    private static DeviceChoice? FindChoice(ComboBox box, string? id, bool fallback,
+        string? defaultId = null)
+    {
+        var choices = box.Items.OfType<DeviceChoice>().ToArray();
         return choices.FirstOrDefault(c => c.Device.ID == id)
-            ?? (fallback ? choices.FirstOrDefault(c => IsHeadset(c.Device)) ?? choices.FirstOrDefault() : null);
+            ?? (fallback
+                ? choices.FirstOrDefault(c => c.Device.ID == defaultId)
+                  ?? choices.FirstOrDefault(c => IsHeadset(c.Device))
+                  ?? choices.FirstOrDefault()
+                : null);
     }
 
     private void RestoreSelection()
@@ -565,19 +582,24 @@ public partial class MainWindow : Window
         catch (Exception error) { Footer.Text = error.Message; }
     }
 
-    // Primeira abertura semeada: rota microfone do headset -> CABLE Input
-    // pré-selecionada e pronta para confirmar (a confirmação de segurança
-    // existente continua obrigatória — nada é iniciado sem o usuário
-    // confirmar os endpoints). Depois de confirmada uma vez, a
-    // persistência religa a rota sozinha nos próximos boots.
+    // Primeira abertura semeada: a configuração parte do fone detectado
+    // (sugestão de EQ por tipo/transporte) e a rota microfone -> CABLE
+    // Input fica pré-selecionada para confirmar (a confirmação de
+    // segurança existente continua obrigatória — nada é iniciado sem o
+    // usuário confirmar os endpoints).
     private void PrepareSeededFirstRunRoute()
     {
         try
         {
+            UpdateHeadsetCard();
+            var suggestion = _headset is null
+                ? (EqPreset: "flat", NotePt: "", NoteEn: "")
+                : HeadsetInfo.FirstRunSuggestion(_headset);
+            EqPreset_Click(new Button { Tag = suggestion.EqPreset }, new RoutedEventArgs());
             var note = PrepareMicrophoneRoute();
             _homeModeNote = L(
-                $"ZEUS já veio configurado: perfil favorito “{FirstRunSeed.FavoriteProfileTitle}”, EQ e Smart Voice de referência aplicados. {note} No Discord/CS2, escolhe CABLE Output como entrada (no Discord, perfil Estúdio).",
-                $"ZEUS came preconfigured: favorite profile “{FirstRunSeed.FavoriteProfileTitle}”, reference EQ and Smart Voice applied. {note} In Discord/CS2, pick CABLE Output as input (Discord: Studio profile).");
+                $"{suggestion.NotePt} Perfil favorito “{FirstRunSeed.FavoriteProfileTitle}” pronto. {note} No Discord, escolhe CABLE Output como entrada (perfil Estúdio).",
+                $"{suggestion.NoteEn} Favorite profile “{FirstRunSeed.FavoriteProfileTitle}” ready. {note} In Discord, pick CABLE Output as input (Studio profile).");
             Footer.Text = _homeModeNote;
             UpdateDashboard();
         }
