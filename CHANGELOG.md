@@ -1,7 +1,8 @@
 # Changelog
 
-## Não lançado
+## Beta 0.12 — 2026-12-31
 
+- Fone 3D refinado: modelo mais parecido com o H510-PRO real (conchas grandes e quase redondas, almofada do arco vermelha por dentro, microfone boom longo até o centro) e enquadramento com respiro no cartão, sem cortar o topo do arco.
 - Configuração guiada na primeira abertura: assistente em 5 passos (fone/microfone detectados, VB-CABLE, rota montada e iniciada com confirmação, teste de microfone com medidor ao vivo e resumo com Discord/CS2 = CABLE Output). Dá para pular e refazer em Configurações; quem já usa não é alterado e nunca vê o assistente sozinho.
 
 ## Beta 0.11 — 2026-12-31
