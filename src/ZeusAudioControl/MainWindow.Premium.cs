@@ -39,8 +39,8 @@ public partial class MainWindow
             "Battery Monitor" => L("Leitura de bateria e compatibilidade", "Battery readings and compatibility"),
             _ => ""
         };
-        GuideSummary.Text = L("Primeira configuração · confira seus dispositivos e rotas.", "First setup · check your devices and routes.");
-        OpenGuide.Content = L("Abrir guia", "Open guide");
+        GuideSummary.Text = L("Primeira configuração · o ZEUS monta tudo pra ti em 5 passos.", "First setup · ZEUS sets everything up in 5 steps.");
+        OpenGuide.Content = L("Configurar comigo", "Set up with me");
         DismissGuide.Content = L("Dispensar", "Dismiss");
         foreach (var group in NavigationItems.Children.OfType<TextBlock>())
             group.Text = T(group.Uid);
@@ -72,6 +72,7 @@ public partial class MainWindow
         PaintEqCurve();
         DashboardMixer.Children.Add(BuildMixerPanel(compact: true));
         AddSettingsBackups();
+        PageAction(SettingsPanel, L("Refazer configuração guiada", "Redo guided setup"), SetupWizard_Click);
         FirstRunGuide.Visibility = !_intelligence.SetupGuideDismissed && Environment.GetEnvironmentVariable("ZEUS_UI_SMOKE_PROFILE") is null
             ? Visibility.Visible : Visibility.Collapsed;
 

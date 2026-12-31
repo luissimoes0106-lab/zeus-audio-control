@@ -93,7 +93,7 @@
           <Border x:Name="FirstRunGuide" Visibility="Collapsed" Style="{StaticResource Card}" Padding="12,7">
             <DockPanel>
               <Button DockPanel.Dock="Right" x:Name="DismissGuide" Style="{StaticResource SecondaryButton}" Click="DismissSetupGuide_Click" Margin="6,0,0,0"/>
-              <Button DockPanel.Dock="Right" x:Name="OpenGuide" Style="{StaticResource SecondaryButton}" Click="Help_Click" Margin="6,0,0,0"/>
+              <Button DockPanel.Dock="Right" x:Name="OpenGuide" Style="{StaticResource SecondaryButton}" Click="SetupWizard_Click" Margin="6,0,0,0"/>
               <TextBlock x:Name="GuideSummary" VerticalAlignment="Center" Margin="0"/>
             </DockPanel>
           </Border>
