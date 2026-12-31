@@ -1,6 +1,6 @@
 # Changelog
 
-## Não lançado
+## Beta 0.11 — 2026-12-31
 
 - Dashboard reconhece qualquer fone de saída (marca, Bluetooth/USB/cabo, over-ear/earbuds/caixa) e mostra modelo 3D genérico com cor da marca na tela principal, girando suave e arrastável; conectar/desconectar atualiza na hora. Geometria original em código, sem foto/logo de marca e sem precisar de assinatura digital.
 - Bateria automática do fone selecionado: Bluetooth clássico (ex.: JBL) pela propriedade PnP que o Windows popula via HFP e Bluetooth LE pelo GATT; dongle 2.4 GHz/USB/cabo mostram estado honesto de não exposta. Seleção manual BLE continua no Battery Monitor.

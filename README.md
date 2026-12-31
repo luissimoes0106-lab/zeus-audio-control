@@ -1,4 +1,4 @@
-# ZEUS Audio Control Beta 0.10
+# ZEUS Audio Control Beta 0.11
 
 Aplicativo offline, gratuito e de código aberto para controlar e processar áudio no Windows. A Beta 0.7 inclui um painel de dispositivos, equalizador de dez bandas, controles de voz, rotas WASAPI e diagnóstico de latência. Licença MIT.
 
@@ -18,7 +18,7 @@ Quem instala pela primeira vez já abre com perfis neutros prontos (**Voz destac
 
 O instalador inclui o componente **VB-CABLE (VB-Audio)**: baixa o pacote padrão oficial de https://vb-audio.com/Cable/, confere o SHA-256 e abre o setup oficial da VB-Audio. O VB-CABLE é **donationware** da VB-Audio (www.vb-cable.com) — doações bem-vindas; o ZEUS não embute nem modifica o driver, e as variantes A+B/C+D não são instaladas. Se já estiver instalado, nada é baixado; se falhar, o ZEUS instala normalmente e avisa. Pode ser preciso reiniciar o Windows após a primeira instalação do driver.
 
-**Discord/CS2:** escolha **CABLE Output** como entrada de voz (no Discord, perfil de entrada **Estúdio**). Detalhes em [docs/BETA-0.10.md](docs/BETA-0.10.md). A versão portátil é um ZIP com o executável e o runtime .NET incluído. Os executáveis da beta não têm assinatura Authenticode. Confira o SHA-256 da distribuição e mantenha as proteções do Windows ativas.
+**Discord/CS2:** escolha **CABLE Output** como entrada de voz (no Discord, perfil de entrada **Estúdio**). Detalhes em [docs/BETA-0.11.md](docs/BETA-0.11.md). A versão portátil é um ZIP com o executável e o runtime .NET incluído. Os executáveis da beta ainda não têm assinatura de código, então o Windows SmartScreen pode mostrar um alerta ao executar o instalador ("Mais informações" → "Executar assim mesmo"); a candidatura de assinatura gratuita à SignPath Foundation foi enviada e aguarda resposta. Confira o SHA-256 da distribuição comparando com o `SHA256SUMS.txt` da release e mantenha as proteções do Windows ativas.
 
 A Beta 0.7 usa o atalho **ZEUS Audio Control** e uma pasta de instalação própria. No primeiro uso, ela copia os dados da Beta 0.5, com fallback para a Beta 0.4, para `%LOCALAPPDATA%\ZeusAudioControl\Beta07`. A Beta 0.4 permanece disponível no [pré-lançamento v0.4.0-beta.1](https://github.com/luissimoes0106-lab/zeus-audio-control/releases/tag/v0.4.0-beta.1) ou na [execução que gerou seus pacotes](https://github.com/luissimoes0106-lab/zeus-audio-control/actions/runs/45536265411).
 
@@ -52,7 +52,7 @@ A Beta 0.7.2 integra o [ZEUS Gaming Mode e o diagnóstico seguro do H510-PRO Wir
 
 A Beta 0.7.3 integra Smart Voice, calibração avançada, páginas permanentes de Mixer e Perfis, Audio Doctor revisto e a captura passiva opcional do H510-PRO. Veja a [auditoria e os limites técnicos](docs/BETA-0.7.3.md).
 
-Consulte a [documentação da Beta 0.9](docs/BETA-0.9.md) e a [da Beta 0.8](docs/BETA-0.8.md) e o [changelog](CHANGELOG.md).
+Consulte a [documentação da Beta 0.11](docs/BETA-0.11.md), a [da Beta 0.10](docs/BETA-0.10.md), a [da Beta 0.9](docs/BETA-0.9.md), a [da Beta 0.8](docs/BETA-0.8.md) e o [changelog](CHANGELOG.md).
 
 ## Code signing policy
 

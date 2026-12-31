@@ -226,7 +226,7 @@ public partial class MainWindow
     private void AboutSummary_Click(object sender, RoutedEventArgs e)
     {
         var (window, body) = BrandWindow(L("Sobre o ZEUS", "About ZEUS"));
-        body.Children.Add(new TextBlock { Text = "ZEUS Audio Control · Beta 0.10", FontWeight = FontWeights.SemiBold });
+        body.Children.Add(new TextBlock { Text = "ZEUS Audio Control · Beta 0.11", FontWeight = FontWeights.SemiBold });
         body.Children.Add(new TextBlock { Text = L("Controle de áudio e processamento para Windows · Licença MIT", "Windows audio control and processing · MIT License"), TextWrapping = TextWrapping.Wrap });
         body.Children.Add(new TextBlock { Text = L("A rota de microfone usa o VB-CABLE, da VB-Audio (www.vb-cable.com) — donationware: se for útil, apoie o autor com uma doação.", "The microphone route uses VB-CABLE by VB-Audio (www.vb-cable.com) — donationware: if it helps you, support the author with a donation."), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
         var donate = new Button
