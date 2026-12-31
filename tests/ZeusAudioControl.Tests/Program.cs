@@ -761,6 +761,49 @@ var tests = new (string, Action)[]
             HeadsetInfo.Parse("CABLE Input (VB-Audio Virtual Cable)", null));
         Check(virtualOut.EqPreset == "flat");
     }),
+    ("Guided setup only auto-opens for a seeded first run", () =>
+    {
+        Check(SetupWizardRules.ShouldAutoOpen(seededFirstRun: true, state: null, uiSmoke: false));
+        Check(!SetupWizardRules.ShouldAutoOpen(seededFirstRun: false, state: null, uiSmoke: false));
+        Check(!SetupWizardRules.ShouldAutoOpen(true, new SetupWizardRules.State(true, false, null), false));
+        Check(!SetupWizardRules.ShouldAutoOpen(true, new SetupWizardRules.State(false, true, null), false));
+        Check(!SetupWizardRules.ShouldAutoOpen(true, null, uiSmoke: true));
+    }),
+    ("Guided setup detects VB-CABLE sides and refuses to guess duplicates", () =>
+    {
+        var ready = SetupWizardRules.CableStatus(
+            ["Fones (JBL Tune 510BT)", "CABLE Input (VB-Audio Virtual Cable)"],
+            ["Microfone (JBL Tune 510BT)", "CABLE Output (VB-Audio Virtual Cable)"]);
+        Check(ready.Ready && !ready.Ambiguous);
+        var missing = SetupWizardRules.CableStatus(["Fones (H510-PRO)"], ["Microfone (H510-PRO)"]);
+        Check(!missing.Ready && !missing.Ambiguous);
+        var duplicated = SetupWizardRules.CableStatus(
+            ["CABLE Input (VB-Audio Virtual Cable)", "CABLE Input (VB-Audio Cable A)"],
+            ["CABLE Output (VB-Audio Virtual Cable)"]);
+        Check(!duplicated.Ready && duplicated.Ambiguous);
+        Check(SetupWizardRules.IsVirtual("CABLE Output (VB-Audio Virtual Cable)"));
+        Check(!SetupWizardRules.IsVirtual("Microfone (H510-PRO Wireless headset)"));
+    }),
+    ("Guided setup suggests a physical microphone, never the virtual cable", () =>
+    {
+        string[] names = ["CABLE Output (VB-Audio Virtual Cable)", "Microfone (H510-PRO)"];
+        Check(SetupWizardRules.SuggestPhysicalIndex(names, defaultIndex: 0) == 1);
+        Check(SetupWizardRules.SuggestPhysicalIndex(names, defaultIndex: 1) == 1);
+        Check(SetupWizardRules.SuggestPhysicalIndex(["CABLE Output (VB-Audio Virtual Cable)"], 0) == -1);
+        Check(SetupWizardRules.SuggestPhysicalIndex([], -1) == -1);
+    }),
+    ("Guided setup microphone verdict covers silent, quiet, good and clipping", () =>
+    {
+        Check(SetupWizardRules.Verdict(-60) == SetupWizardRules.MicVerdict.Silent);
+        Check(SetupWizardRules.Verdict(-40) == SetupWizardRules.MicVerdict.TooQuiet);
+        Check(SetupWizardRules.Verdict(-12) == SetupWizardRules.MicVerdict.Good);
+        Check(SetupWizardRules.Verdict(-1) == SetupWizardRules.MicVerdict.Clipping);
+        Check(SetupWizardRules.MeterValue(-60) == 0 && SetupWizardRules.MeterValue(0) == 100);
+        Check(SetupWizardRules.SummaryPt("H510-PRO", "Microfone (H510-PRO)", routeRunning: true)
+            .Contains("CABLE Output"));
+        Check(SetupWizardRules.SummaryPt(null, null, routeRunning: false)
+            .Contains("não iniciada"));
+    }),
 };
 var failures = 0;
 foreach (var (name, test) in tests)

@@ -12,16 +12,19 @@ public sealed class HeadsetView3D : Grid
     // Câmera em perspectiva (não ortográfica): dá profundidade real ao
     // modelo em vez do aspecto chapado de desenho frontal.
     private readonly PerspectiveCamera _camera = new(
-        new Point3D(0, .25, 8.4), new Vector3D(0, -.02, -1), new Vector3D(0, 1, 0), 30);
+        new Point3D(0, .18, 9.6), new Vector3D(0, -.02, -1), new Vector3D(0, 1, 0), 30);
     private readonly ModelVisual3D _model = new();
-    private readonly AxisAngleRotation3D _yaw = new(new Vector3D(0, 1, 0), -30);
-    private readonly AxisAngleRotation3D _pitch = new(new Vector3D(1, 0, 0), -9);
+    // Ângulo inicial de vitrine: frente-três-quartos leve, para as
+    // almofadas e a parte interna do arco aparecerem como na foto
+    // do produto, sem esconder a concha de trás.
+    private readonly AxisAngleRotation3D _yaw = new(new Vector3D(0, 1, 0), -18);
+    private readonly AxisAngleRotation3D _pitch = new(new Vector3D(1, 0, 0), -6);
     private (HeadsetForm Form, bool IsH510, Color Shell, Color Accent)? _appearance;
     private Point _last;
     private bool _dragging;
     private TimeSpan _lastFrame;
     private bool _autoRotate = true;
-    private double _distance = 8.4;
+    private double _distance = 9.6;
 
     public HeadsetView3D()
     {
@@ -80,19 +83,22 @@ public sealed class HeadsetView3D : Grid
     {
         if (arrangeSize.Width > 0 && arrangeSize.Height > 0)
         {
-            // Enquadra altura (~4.4) e largura (~4.7) do modelo,
-            // afastando a câmera em telas estreitas.
+            // Enquadra o modelo inteiro com respiro: altura visível
+            // de ~5.05 e largura de ~5.35 (o fone mede ~3.7 de altura
+            // e ~4.2 de largura; o excedente é margem para o topo do
+            // arco e a espuma do microfone nunca cortarem no cartão,
+            // mesmo girando e com a perspectiva aproximando a frente).
             var halfTan = Math.Tan(_camera.FieldOfView * Math.PI / 360);
             var aspect = arrangeSize.Width / arrangeSize.Height;
-            _distance = Math.Max(4.4 / (2 * halfTan), 4.7 / (aspect * 2 * halfTan));
-            _camera.Position = new Point3D(0, .25, _distance);
+            _distance = Math.Max(5.05 / (2 * halfTan), 5.35 / (aspect * 2 * halfTan));
+            _camera.Position = new Point3D(0, .18, _distance);
         }
         return base.ArrangeOverride(arrangeSize);
     }
 
     internal bool IncludesFullHeight =>
         ActualWidth > 0 && ActualHeight > 0 &&
-        2 * _distance * Math.Tan(_camera.FieldOfView * Math.PI / 360) >= 4.14;
+        2 * _distance * Math.Tan(_camera.FieldOfView * Math.PI / 360) >= 4.85;
 
     internal bool HasModel => _model.Content is Model3DGroup;
     internal double Heading => _yaw.Angle;
@@ -118,10 +124,10 @@ public sealed class HeadsetView3D : Grid
                 // Plástico fosco com brilho suave, detalhe da marca com
                 // leve emissão, metal bem especular, almofada quase sem
                 // brilho (couro sintético) e interior escuro.
-                HeadsetGeometry.Surface.Shell => Material(shell, 46, 96),
-                HeadsetGeometry.Surface.Trim => Material(accent, 62, 120, .28),
+                HeadsetGeometry.Surface.Shell => Material(shell, 34, 80),
+                HeadsetGeometry.Surface.Trim => Material(accent, 52, 105, .18),
                 HeadsetGeometry.Surface.Metal => Material(Color.FromRgb(98, 104, 114), 92, 170),
-                HeadsetGeometry.Surface.Cushion => Material(Color.FromRgb(25, 25, 30), 9, 28),
+                HeadsetGeometry.Surface.Cushion => Material(Color.FromRgb(33, 33, 39), 6, 20),
                 _ => Material(Color.FromRgb(15, 16, 20), 5, 16)
             };
             group.Children.Add(new GeometryModel3D(mesh, material) { BackMaterial = material });
@@ -153,8 +159,8 @@ public sealed class HeadsetView3D : Grid
 
     internal void ResetView()
     {
-        _yaw.Angle = -30;
-        _pitch.Angle = -9;
+        _yaw.Angle = -18;
+        _pitch.Angle = -6;
         _autoRotate = true;
     }
 

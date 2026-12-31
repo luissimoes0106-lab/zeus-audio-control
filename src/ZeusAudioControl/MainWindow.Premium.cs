@@ -39,8 +39,8 @@ public partial class MainWindow
             "Battery Monitor" => L("Leitura de bateria e compatibilidade", "Battery readings and compatibility"),
             _ => ""
         };
-        GuideSummary.Text = L("Primeira configuração · confira seus dispositivos e rotas.", "First setup · check your devices and routes.");
-        OpenGuide.Content = L("Abrir guia", "Open guide");
+        GuideSummary.Text = L("Primeira configuração · o ZEUS monta tudo pra ti em 5 passos.", "First setup · ZEUS sets everything up in 5 steps.");
+        OpenGuide.Content = L("Configurar comigo", "Set up with me");
         DismissGuide.Content = L("Dispensar", "Dismiss");
         foreach (var group in NavigationItems.Children.OfType<TextBlock>())
             group.Text = T(group.Uid);
@@ -72,6 +72,7 @@ public partial class MainWindow
         PaintEqCurve();
         DashboardMixer.Children.Add(BuildMixerPanel(compact: true));
         AddSettingsBackups();
+        PageAction(SettingsPanel, L("Refazer configuração guiada", "Redo guided setup"), SetupWizard_Click);
         FirstRunGuide.Visibility = !_intelligence.SetupGuideDismissed && Environment.GetEnvironmentVariable("ZEUS_UI_SMOKE_PROFILE") is null
             ? Visibility.Visible : Visibility.Collapsed;
 
@@ -226,7 +227,7 @@ public partial class MainWindow
     private void AboutSummary_Click(object sender, RoutedEventArgs e)
     {
         var (window, body) = BrandWindow(L("Sobre o ZEUS", "About ZEUS"));
-        body.Children.Add(new TextBlock { Text = "ZEUS Audio Control · Beta 0.11", FontWeight = FontWeights.SemiBold });
+        body.Children.Add(new TextBlock { Text = "ZEUS Audio Control · Beta 0.12", FontWeight = FontWeights.SemiBold });
         body.Children.Add(new TextBlock { Text = L("Controle de áudio e processamento para Windows · Licença MIT", "Windows audio control and processing · MIT License"), TextWrapping = TextWrapping.Wrap });
         body.Children.Add(new TextBlock { Text = L("A rota de microfone usa o VB-CABLE, da VB-Audio (www.vb-cable.com) — donationware: se for útil, apoie o autor com uma doação.", "The microphone route uses VB-CABLE by VB-Audio (www.vb-cable.com) — donationware: if it helps you, support the author with a donation."), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
         var donate = new Button
