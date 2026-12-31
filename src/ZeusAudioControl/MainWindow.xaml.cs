@@ -76,6 +76,7 @@ public partial class MainWindow : Window
         InitializePremiumPages();
         RestorePersistedSession();
         if (_seededFirstRun) PrepareSeededFirstRunRoute();
+        Loaded += (_, _) => MaybeOpenSetupWizard();
         _timer.Tick += (_, _) => PollAudio();
         _timer.Start();
         SystemEvents.SessionEnding += OnSessionEnding;
