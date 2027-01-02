@@ -24,6 +24,7 @@
     <Compile Include="../../src/ZeusAudioControl/ThemeAccent.cs" Link="ThemeAccent.cs" />
     <Compile Include="../../src/ZeusAudioControl/SetupWizardRules.cs" Link="SetupWizardRules.cs" />
     <Compile Include="../../src/ZeusAudioControl/AccountRules.cs" Link="AccountRules.cs" />
+    <Compile Include="../../src/ZeusAudioControl/MouseRules.cs" Link="MouseRules.cs" />
     <PackageReference Include="NAudio.Core" Version="2.2.1" />
   </ItemGroup>
 </Project>
