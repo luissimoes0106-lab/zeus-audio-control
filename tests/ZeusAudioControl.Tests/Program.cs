@@ -885,6 +885,7 @@ var tests = new (string, Action)[]
         Check(MouseRules.PointerOneToOne(10) && !MouseRules.PointerOneToOne(12));
         Check(MouseRules.AccelerationOn("1") && !MouseRules.AccelerationOn("0"));
         Check(MouseRules.DoubleClickSuspect(40) && !MouseRules.DoubleClickSuspect(180));
+        Check(MouseRules.GamePresets.Length >= 6 && MouseRules.GuideFor(MouseRules.GamePresets[0]).Contains("1000"));
     }),
 };
 var failures = 0;
