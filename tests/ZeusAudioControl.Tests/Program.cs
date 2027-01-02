@@ -885,6 +885,10 @@ var tests = new (string, Action)[]
         Check(MouseRules.PointerOneToOne(10) && !MouseRules.PointerOneToOne(12));
         Check(MouseRules.AccelerationOn("1") && !MouseRules.AccelerationOn("0"));
         Check(MouseRules.DoubleClickSuspect(40) && !MouseRules.DoubleClickSuspect(180));
+        Check(MouseRules.ParseDeluxPower(new byte[]{0x03,0x3d,0x40,0x01,0x4d}) is { Percent: 77, Charging: false });
+        Check(MouseRules.ParseDeluxPower(new byte[]{0x03,0x3d,0x40,0x03,0x46}) is { Percent: 70, Charging: true });
+        Check(MouseRules.ParseDeluxPower(new byte[]{0x03,0x10,0x40,0x01,0x4d}) is null);
+        Check(MouseRules.DelayDiagnosis.Length >= 8 && MouseRules.AntiSpinout.Length >= 5);
         Check(MouseRules.GamePresets.Length >= 6 && MouseRules.GuideFor(MouseRules.GamePresets[0]).Contains("1000"));
     }),
 };
