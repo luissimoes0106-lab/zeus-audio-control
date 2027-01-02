@@ -1,5 +1,12 @@
 # Changelog
 
+## Beta 0.14
+
+- Conta ZEUS: criar conta, entrar e manter logado no PC (sessão salva com DPAPI, 30 dias, sair quando quiser), igual app de academia. Luis é o admin (primário) e cria convites; Arthur e demais entram como usuários comuns definindo a própria senha. Backend mínimo na Cloudflare (Worker zeus-accounts + D1 isolado, PBKDF2, rate limit, sessão revogável). Conta nunca bloqueia o uso offline.
+- Página de download com login/cadastro: download liberado pra quem está logado, admin cria convite pela página.
+- Duas configurações prontas na primeira instalação, baseadas nos perfis validados: Competitivo (Jogar/CS, IA forte) e Voz destacada (Call/Meet, presença alta, IA leve). Usuário existente não é tocado.
+- Passo a passo didático: assistente guiado em 6 passos, novo passo explica os 2 perfis prontos e a conta em português simples.
+
 ## Beta 0.13.5
 
 - Atualizar em 1 clique de verdade: banner e tela Atualizações mostram "Beta atual → Beta nova" e o resumo do que muda (notas da release), botão principal baixa com progresso em %, verifica SHA-256, faz backup, instala silencioso e reabre. GitHub Releases virou link opcional, não o caminho.
