@@ -11,6 +11,7 @@
     <Compile Include="../../src/ZeusAudioControl/ProfileFile.cs" Link="ProfileFile.cs" />
     <Compile Include="../../src/ZeusAudioControl/RouteSafety.cs" Link="RouteSafety.cs" />
     <Compile Include="../../src/ZeusAudioControl/UpdateFiles.cs" Link="UpdateFiles.cs" />
+    <Compile Include="../../src/ZeusAudioControl/UpdateCheck.cs" Link="UpdateCheck.cs" />
     <Compile Include="../../src/ZeusAudioControl/DataProtection.cs" Link="DataProtection.cs" />
     <Compile Include="../../src/ZeusAudioControl/FirstRunSeed.cs" Link="FirstRunSeed.cs" />
     <Compile Include="../../src/ZeusAudioControl/IntelligenceRules.cs" Link="IntelligenceRules.cs" />
@@ -20,6 +21,7 @@
     <Compile Include="../../src/ZeusAudioControl/Persistence.cs" Link="Persistence.cs" />
     <Compile Include="../../src/ZeusAudioControl/H510Diagnostics.cs" Link="H510Diagnostics.cs" />
     <Compile Include="../../src/ZeusAudioControl/HeadsetInfo.cs" Link="HeadsetInfo.cs" />
+    <Compile Include="../../src/ZeusAudioControl/ThemeAccent.cs" Link="ThemeAccent.cs" />
     <Compile Include="../../src/ZeusAudioControl/SetupWizardRules.cs" Link="SetupWizardRules.cs" />
     <PackageReference Include="NAudio.Core" Version="2.2.1" />
   </ItemGroup>

@@ -761,6 +761,60 @@ var tests = new (string, Action)[]
             HeadsetInfo.Parse("CABLE Input (VB-Audio Virtual Cable)", null));
         Check(virtualOut.EqPreset == "flat");
     }),
+    ("Theme selector has five logos and falls back to red", () =>
+    {
+        Check(ThemeAccent.All.Length == 5);
+        Check(ThemeAccent.All.Select(t => t.Key).Distinct().Count() == 5);
+        Check(ThemeAccent.All.All(t => t.Logo.StartsWith("Assets/logo-") && t.Logo.EndsWith(".png")));
+        Check(ThemeAccent.Parse("roxo").Name == "Roxo");
+        Check(ThemeAccent.Parse(" AZUL ").Name == "Azul");
+        Check(ThemeAccent.Parse("inexistente") == ThemeAccent.Default);
+        Check(ThemeAccent.Parse(null).Key == "vermelho");
+        // Preto + segunda cor: nenhum stop derivado de outro tema pode
+        // ser vermelho-dominante (residuo do tema padrao nos gradientes).
+        foreach (var theme in ThemeAccent.All.Where(t => t.Key != "vermelho"))
+            foreach (var stop in theme.HeroStops.Concat(theme.ActiveStops).Concat(theme.SidebarStops))
+            {
+                var r = Convert.ToInt32(stop[1..3], 16);
+                var g = Convert.ToInt32(stop[3..5], 16);
+                var b = Convert.ToInt32(stop[5..7], 16);
+                Check(!(r > 40 && r > g * 1.8 && r > b * 1.8)); // vermelho de verdade, nao amarelo
+            }
+        Check(ThemeAccent.Shade("#A855F7", 0) == "#000000");
+        Check(ThemeAccent.Shade("#A855F7", 1) == "#A855F7");
+    }),
+    ("Auto updater picks newer public release and exact installer name", () =>
+    {
+        Check(UpdateCheck.TryParseTag("v0.13.0-beta", out var v, out var rev) && v == new Version(0, 13, 0) && rev == 0);
+        Check(UpdateCheck.TryParseTag("v0.13.0-beta.2", out _, out rev) && rev == 2);
+        Check(!UpdateCheck.TryParseTag("0.13", out _, out _));
+        Check(!UpdateCheck.TryParseTag(null, out _, out _));
+        Check(UpdateCheck.InstallerNameFor(new Version(0, 13, 0)) == "ZEUS-Audio-Control-Beta-0.13-Setup-x64.exe");
+        Check(UpdateCheck.InstallerNameFor(new Version(0, 13, 1)) == "ZEUS-Audio-Control-Beta-0.13.1-Setup-x64.exe");
+        Check(UpdateCheck.IsNewer("v0.13.0-beta", new Version(0, 13, 0), new Version(0, 12, 0, 0)));
+        Check(!UpdateCheck.IsNewer("v0.12.0-beta", new Version(0, 12, 0), new Version(0, 12, 0, 0)));
+        var json = "[{\"tag_name\":\"v0.14.0-beta\",\"draft\":true},{\"tag_name\":\"v0.13.0-beta\",\"draft\":false,\"prerelease\":true},{\"tag_name\":\"v0.12.0-beta\",\"draft\":false}]";
+        var picked = UpdateCheck.SelectNewer(json, new Version(0, 12, 0, 0));
+        Check(picked is not null && picked.Tag == "v0.13.0-beta");
+        Check(picked!.InstallerName == "ZEUS-Audio-Control-Beta-0.13-Setup-x64.exe");
+        Check(UpdateCheck.SelectNewer(json, new Version(0, 13, 0, 0)) is null);
+        Check(UpdateCheck.SelectNewer("[]", new Version(0, 12, 0, 0)) is null);
+        var hash = new string('a', 64);
+        Check(UpdateFiles.HashFor(hash + "  " + picked.InstallerName + "\n", picked.InstallerName) == hash);
+        // 1 clique exige Setup+SHA256SUMS na release; sem eles, mensagem clara (nunca só página)
+        var full = "[{\"tag_name\":\"v0.13.5-beta\",\"name\":\"Beta 0.13.5\",\"body\":\"## Novidades\\n- Atualizar em 1 clique\\n- **Tema** preto+cor\",\"assets\":[{\"name\":\"ZEUS-Audio-Control-Beta-0.13.5-Setup-x64.exe\"},{\"name\":\"SHA256SUMS.txt\"}]}]";
+        var rel = UpdateCheck.SelectNewer(full, new Version(0, 13, 4, 0));
+        Check(rel is not null && rel.CanInstall && rel.DisplayVersion == "0.13.5");
+        Check(rel!.Summary.Contains("Atualizar em 1 clique") && rel.Summary.Contains("Tema preto+cor"));
+        var noSetup = "[{\"tag_name\":\"v0.13.5-beta\",\"assets\":[{\"name\":\"ZEUS-Audio-Control-Beta-0.13.5-Complete-x64.zip\"}]}]";
+        var blocked = UpdateCheck.SelectNewer(noSetup, new Version(0, 13, 4, 0));
+        Check(blocked is not null && !blocked.CanInstall);
+        Check(UpdateCheck.SelectLatest(full)!.DisplayVersion == "0.13.5");
+        Check(UpdateCheck.FormatVersion(new Version(0, 13, 0)) == "0.13");
+        Check(UpdateCheck.SummarizeNotes(null) == "" && UpdateCheck.SummarizeNotes("  \n#  ") == "");
+        Check(UpdateCheck.ParseAutoCheck(null) && UpdateCheck.ParseAutoCheck("on") && !UpdateCheck.ParseAutoCheck(" OFF "));
+        Check(UpdateCheck.FormatAutoCheck(false) == "off");
+    }),
     ("Guided setup only auto-opens for a seeded first run", () =>
     {
         Check(SetupWizardRules.ShouldAutoOpen(seededFirstRun: true, state: null, uiSmoke: false));
