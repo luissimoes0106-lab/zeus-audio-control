@@ -891,6 +891,14 @@ var tests = new (string, Action)[]
         Check(MouseRules.DelayDiagnosis.Length >= 8 && MouseRules.AntiSpinout.Length >= 5);
         Check(UpdateCheck.InstallerNamesFor(new Version(0,17,0)).Contains("ZEUS-Audio-Control-Beta-0.17-Setup-x64.exe") && UpdateCheck.InstallerNamesFor(new Version(0,17,0)).Contains("ZEUS-Audio-Control-Beta-0.17.0-Setup-x64.exe"));
         Check(MouseRules.GamePresets.Length >= 6 && MouseRules.GuideFor(MouseRules.GamePresets[0]).Contains("1000"));
+        // Polling: 1 ms entre relatórios = 1000 Hz; amostra curta = sem número.
+        Check(MouseRules.EstimatePollingHz(Enumerable.Range(0, 200).Select(i => (double)i).ToList()) == 1000);
+        Check(MouseRules.EstimatePollingHz(Enumerable.Range(0, 200).Select(i => i * 8.0).ToList()) == 125);
+        Check(MouseRules.EstimatePollingHz([0, 1, 2]) == 0);
+        // Pausa no meio não derruba a mediana.
+        var paused = Enumerable.Range(0, 100).Select(i => (double)i)
+            .Concat(Enumerable.Range(0, 100).Select(i => 5000.0 + i)).ToList();
+        Check(MouseRules.EstimatePollingHz(paused) == 1000);
     }),
 };
 var failures = 0;

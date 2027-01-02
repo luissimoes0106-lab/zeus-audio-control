@@ -1,3 +1,8 @@
+## Beta 0.17.2
+- Mouse FPS visivel de verdade: janela grande e redimensionavel (limitada a area util da tela, 1080p com escala incluido), abas Visao geral/Calculadora/Testes/Perfis/Delay-Spin-out e barra de rolagem vertical sempre visivel em cada aba. Antes a janela estourava a tela e cortava as configuracoes sem rolar.
+- Teste de polling honesto: botao de 5 segundos contando relatorios crus do mouse (Raw Input) com orientacao de circulos continuos; sem Raw Input, avisa que o numero da tela (~60-70 Hz) e teto do monitor, nao do mouse.
+- Audio/mic/perfis/rota/conta/tema intactos.
+
 ## Beta 0.17.1
 - Mouse brabo: bateria real Delux M900 Pro pelo receiver, diagnóstico delay passo a passo, anti-spin-out, config recomendada. Audio intacto.
 

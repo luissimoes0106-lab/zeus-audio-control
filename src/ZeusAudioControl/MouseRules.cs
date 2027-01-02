@@ -92,6 +92,26 @@ public static class MouseRules
     public static (int Percent, bool Charging)? ParseDeluxPower(ReadOnlySpan<byte> b) =>
         b.Length >= 5 && b[0]==0x03 && b[1]==0x3d && b[2]==0x40 && b[4] is >=1 and <=100
             ? (b[3]==2 ? 100 : b[4], b[3]==3) : null;
+    // Polling pela mediana dos intervalos entre relatórios (ms).
+    // Mediana ignora pausas/bordas; exige amostra mínima pra não inventar
+    // número. Eventos de tela (MouseMove) são juntados pelo Windows e
+    // subestimam — a UI avisa; Raw Input conta relatório de verdade.
+    public static int EstimatePollingHz(IReadOnlyList<double> stampsMs)
+    {
+        if (stampsMs.Count < 31) return 0;
+        var intervals = new List<double>();
+        for (var i = 1; i < stampsMs.Count; i++)
+        {
+            var gap = stampsMs[i] - stampsMs[i - 1];
+            if (gap > 0 && gap <= 50) intervals.Add(gap);
+        }
+        if (intervals.Count < 30) return 0;
+        intervals.Sort();
+        var median = intervals[intervals.Count / 2];
+        if (median <= 0) return 0;
+        return Math.Clamp((int)Math.Round(1000 / median), 30, 9000);
+    }
+
     public static string PollingAdvice(int hz) => hz switch
     {
         <= 0 => "mede no teste abaixo",
