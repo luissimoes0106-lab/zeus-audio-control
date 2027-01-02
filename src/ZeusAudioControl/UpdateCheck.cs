@@ -59,9 +59,13 @@ internal static partial class UpdateCheck
         return true;
     }
 
-    /// <summary>Nome exato do Setup que toda release precisa publicar.</summary>
+    /// <summary>Nome curto do Setup (0.17) que apps antigos esperam.</summary>
     public static string InstallerNameFor(Version version) =>
         $"ZEUS-Audio-Control-Beta-{(version.Build == 0 ? version.ToString(2) : version.ToString(3))}-Setup-x64.exe";
+
+    /// <summary>Ambos nomes aceitos: curto 0.17 e completo 0.17.0.</summary>
+    public static string[] InstallerNamesFor(Version version) =>
+        new[]{InstallerNameFor(version),$"ZEUS-Audio-Control-Beta-{version.ToString(3)}-Setup-x64.exe"}.Distinct().ToArray();
 
     public static bool IsNewer(string tag, Version release, Version installed)
     {
@@ -92,13 +96,14 @@ internal static partial class UpdateCheck
             {
                 var tag = release.TryGetProperty("tag_name", out var t) ? t.GetString() ?? "" : "";
                 var ok = TryParseTag(tag, out var version, out var revision);
-                var installer = ok ? InstallerNameFor(version) : "";
+                var installerNames = ok ? InstallerNamesFor(version) : [];
                 var assets = release.TryGetProperty("assets", out var a) && a.ValueKind == JsonValueKind.Array
                     ? a.EnumerateArray().Select(x => x.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "").ToArray()
                     : [];
                 // Sem lista de assets no JSON (testes/legado), assume pacote completo;
                 // com lista, 1 clique exige Setup + SHA256SUMS de verdade.
                 var hasAssets = assets.Length > 0;
+                var installer = installerNames.FirstOrDefault(n=>assets.Contains(n)) ?? installerNames.FirstOrDefault() ?? "";
                 return (Ok: ok, Revision: revision, Release: new Release(tag, version, installer,
                     release.TryGetProperty("name", out var name) ? name.GetString() ?? "" : "",
                     release.TryGetProperty("body", out var body) ? body.GetString() ?? "" : "",
