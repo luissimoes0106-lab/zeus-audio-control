@@ -146,8 +146,8 @@ jobs:
           '{"Gain":4,"Enabled":true,"HighPass":true,"Gate":true,"Threshold":-46,"Compressor":true,"Presence":2,"Noise":18}' | Set-Content $oldProfile -Encoding utf8
           $before = (Get-FileHash $oldProfile).Hash
           $installer = Start-Process dist/ZEUS-Audio-Control-Beta-0.17.1-Setup-x64.exe -WindowStyle Hidden -ArgumentList '/S' -Wait -PassThru
-          if ($installer.ExitCode -ne 0 -or !(Test-Path $app) -or !(Test-Path $shortcut) -or (Get-Item $app).VersionInfo.ProductVersion -notlike '0.14*') {
-            throw "Installation did not produce the executable and Start menu shortcut"
+          if ($installer.ExitCode -ne 0 -or !(Test-Path $app) -or !(Test-Path $shortcut) -or (Get-Item $app).VersionInfo.ProductVersion -notlike '0.17.1*') {
+            throw "Installation check failed: exit=$($installer.ExitCode) app=$(Test-Path $app) shortcut=$(Test-Path $shortcut) productVersion=$((Get-Item $app -ErrorAction SilentlyContinue).VersionInfo.ProductVersion)"
           }
           if (Test-Path $oldShortcut) { throw "Legacy shortcut was not migrated" }
           foreach ($link in @($shortcut, $desktop)) {
