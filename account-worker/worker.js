@@ -1,10 +1,11 @@
 // ZEUS Accounts — backend mínimo (Cloudflare Worker + D1 isolado).
 // Papéis: "admin" (Luis, primário) e "user" (Arthur e demais usuários).
 // Cadastro: o primeiro cadastro com o e-mail de BOOTSTRAP_ADMIN_EMAIL
-// (variável do Worker, fora do repo) vira admin. Todos os outros
-// cadastros precisam de código de convite criado pelo admin — assim o
-// Arthur entra como usuário comum definindo a própria senha, e nenhuma
-// senha passa por chat/repo. Senhas: PBKDF2-SHA256 100k + salt aleatório.
+// (variável do Worker, fora do repo) vira admin — só esse e-mail, ninguém
+// mais vira admin por ordem de chegada. Código de convite é OPCIONAL
+// (Luis, 2027-01-02): sem convite cadastra como usuário comum; com
+// convite válido também, e o código é consumido. Nenhuma senha passa por
+// chat/repo. Senhas: PBKDF2-SHA256 100k + salt aleatório.
 // Sessões: token aleatório, só o hash fica no banco, revogável no logout.
 
 const PBKDF2_ITERATIONS = 100000;
@@ -54,6 +55,38 @@ export async function sha256Hex(text) {
 }
 function randomToken(bytes = 32) {
   return hex(crypto.getRandomValues(new Uint8Array(bytes)));
+}
+
+// E-mail de boas-vindas via Brevo (grátis, sem domínio próprio: remetente
+// é um e-mail verificado na conta Brevo do Luis). Chave e remetente só em
+// segredo/variável do Worker (BREVO_API_KEY, BREVO_SENDER_EMAIL,
+// BREVO_SENDER_NAME opcional) — nunca no repo/chat. Sem chave configurada,
+// cadastro segue normal e emailSent=false (não inventa envio).
+export function welcomeEmailPayload(env, user) {
+  const nome = (user.name || "").trim() || user.email.split("@")[0];
+  return {
+    sender: { email: env.BREVO_SENDER_EMAIL, name: env.BREVO_SENDER_NAME || "ZEUS Audio Control" },
+    to: [{ email: user.email, name: nome }],
+    subject: "Bem-vindo ao ZEUS Audio Control 🎧",
+    htmlContent: `<div style="font-family:Arial,sans-serif;background:#09090b;color:#fff;padding:32px;border-radius:16px;max-width:520px;margin:auto">
+      <h1 style="margin:0 0 8px">Bem-vindo ao ZEUS, ${nome}!</h1>
+      <p style="color:#bbb;line-height:1.6">Sua conta ZEUS foi criada com o e-mail <b style="color:#fff">${user.email}</b>.
+      No aplicativo você fica logado no PC, com perfis prontos pra jogar e pra call, e atualização com 1 clique.</p>
+      <p><a href="https://luissimoes0106-lab.github.io/zeus-audio-control/" style="display:inline-block;background:#ed173c;color:#fff;font-weight:bold;padding:14px 28px;border-radius:12px;text-decoration:none">Baixar o ZEUS</a></p>
+      <p style="color:#777;font-size:13px">Se não foi você que criou esta conta, ignore este e-mail.</p></div>`,
+    textContent: `Bem-vindo ao ZEUS, ${nome}! Sua conta foi criada com ${user.email}. Baixe em https://luissimoes0106-lab.github.io/zeus-audio-control/`,
+  };
+}
+export async function sendWelcomeEmail(env, user, fetchFn = fetch) {
+  if (!env.BREVO_API_KEY || !env.BREVO_SENDER_EMAIL) return false;
+  try {
+    const res = await fetchFn("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "api-key": env.BREVO_API_KEY },
+      body: JSON.stringify(welcomeEmailPayload(env, user)),
+    });
+    return res.ok;
+  } catch { return false; } // e-mail falhar nunca bloqueia o cadastro
 }
 
 const CORS = {
@@ -139,15 +172,17 @@ export default {
         if (existing) return fail(409, "Já existe conta com esse e-mail. Faz login.");
         const admin = await db.prepare("SELECT id FROM users WHERE role='admin' LIMIT 1").first();
         const role = decideRole(email, env.BOOTSTRAP_ADMIN_EMAIL, !!admin);
+        // Convite opcional: vazio cadastra direto como usuário comum.
+        // Se preencher, o código precisa ser válido (evita erro de digitação
+        // passar despercebido) e é consumido no cadastro.
         let invite = null;
-        if (role !== "admin") {
-          const code = String(body.inviteCode || "").trim().toUpperCase();
-          if (!code) return fail(403, "Cadastro só com código de convite. Pede o teu pro Luis.");
+        const code = String(body.inviteCode || "").trim().toUpperCase();
+        if (code) {
           invite = await db.prepare(
             "SELECT id,role,expires_at,used_by FROM invites WHERE code_hash=?")
             .bind(await sha256Hex(code)).first();
           if (!invite || invite.used_by || invite.expires_at < Date.now())
-            return fail(403, "Código de convite inválido, usado ou vencido.");
+            return fail(403, "Código de convite inválido, usado ou vencido. Apaga o código pra cadastrar sem convite.");
         }
         const { hash, salt } = await hashPassword(body.password);
         const id = crypto.randomUUID();
@@ -157,7 +192,8 @@ export default {
         if (invite) await db.prepare("UPDATE invites SET used_by=?,used_at=? WHERE id=?")
           .bind(id, Date.now(), invite.id).run();
         const session = await createSession(db, id);
-        return json({ ok: true, user: { id, email, name, role }, ...session });
+        const emailSent = await sendWelcomeEmail(env, { email, name });
+        return json({ ok: true, user: { id, email, name, role }, emailSent, ...session });
       }
 
       if (url.pathname === "/api/login" && request.method === "POST") {
