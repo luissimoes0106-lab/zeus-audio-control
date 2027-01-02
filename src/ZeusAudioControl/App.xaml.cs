@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
 
 namespace ZeusAudioControl;
 
@@ -6,6 +8,10 @@ public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
+        // 0.14.3: UCEERR_RENDERTHREADFAILURE (0x88980406) no PC do Luis apos
+        // 0.14.2 — thread de renderizacao WPF/GPU morria ao mostrar a janela.
+        // Renderizacao por software elimina essa classe de crash; app e leve.
+        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         DispatcherUnhandledException += (_, args) =>
         {
             LogCrash(args.Exception);

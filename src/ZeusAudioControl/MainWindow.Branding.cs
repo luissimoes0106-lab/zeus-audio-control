@@ -22,6 +22,7 @@ public partial class MainWindow
             image.BeginInit();
             image.UriSource = new Uri($"pack://application:,,,/{name}", UriKind.Absolute);
             image.CacheOption = BitmapCacheOption.OnLoad;
+            if (name.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) image.DecodePixelWidth = 256;
             image.EndInit();
             image.Freeze();
             return image;

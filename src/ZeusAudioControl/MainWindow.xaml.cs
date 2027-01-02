@@ -70,8 +70,8 @@ public partial class MainWindow : Window
         RefreshDevices();
         RestoreSelection();
         RestoreStudio();
-        RestoreStartup();
         RestorePreferences();
+        RestoreStartup();
         ApplyPreferences();
         BuildManagedPages();
         InitializePremiumPages();
@@ -542,9 +542,12 @@ public partial class MainWindow : Window
         return $"{layout} {format.SampleRate:N0} Hz.";
     }
 
-    private sealed record Preferences(bool Tray, bool Advanced, bool English, string EqProfile = "custom", string VoiceProfile = "custom");
+    // AutoStart padrao ligado (inclusive quem ja usava, JSON antigo sem o campo):
+    // Luis reiniciou 2027-01-02 e o ZEUS nao abriu — instalador nunca gravava
+    // a chave Run, so o checkbox manual. Desmarcar salva false e e respeitado.
+    private sealed record Preferences(bool Tray, bool Advanced, bool English, string EqProfile = "custom", string VoiceProfile = "custom", bool AutoStart = true);
     private string PreferencesPath => Path.Combine(Path.GetDirectoryName(_settingsPath)!, "preferences.json");
-    private Preferences CurrentPreferences() => new(TrayToggle.IsChecked == true, AdvancedToggle.IsChecked == true, EnglishToggle.IsChecked == true, _eqProfile, _voiceProfile);
+    private Preferences CurrentPreferences() => new(TrayToggle.IsChecked == true, AdvancedToggle.IsChecked == true, EnglishToggle.IsChecked == true, _eqProfile, _voiceProfile, AutoStart.IsChecked != false);
 
     // Passo 1 (Proteção): na primeira abertura da versão com tela de modos,
     // copia perfis/ajustes salvos para Backups/pre-home-modes-v1 antes de
@@ -639,6 +642,7 @@ public partial class MainWindow : Window
             TrayToggle.IsChecked = preferences.Tray;
             AdvancedToggle.IsChecked = preferences.Advanced;
             EnglishToggle.IsChecked = preferences.English;
+            AutoStart.IsChecked = preferences.AutoStart;
             ApplyPreferences();
         }
         catch (Exception ex) { Footer.Text = ex.Message; }
@@ -832,8 +836,28 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) { Footer.Text = ex.Message; }
     }
-    private void RestoreStartup() { try { using var k=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"); AutoStart.IsChecked=k?.GetValue("ZeusAudioControlBeta07") is string; } catch { } }
-    private void AutoStart_Click(object sender,RoutedEventArgs e) { try { using var k=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"); if(AutoStart.IsChecked==true) k.SetValue("ZeusAudioControlBeta07","\""+Environment.ProcessPath+"\""); else k.DeleteValue("ZeusAudioControlBeta07",false); } catch(Exception ex){Footer.Text=ex.Message;RestoreStartup();} }
+    // 0.14.3: garante a chave Run a cada abertura (auto-reparo de caminho/
+    // instalacao), salvo opt-out explicito salvo nas preferencias.
+    private void RestoreStartup()
+    {
+        try
+        {
+            using var k = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
+            if (AutoStart.IsChecked != false)
+            {
+                AutoStart.IsChecked = true;
+                if (Environment.ProcessPath is { Length: > 0 } exe)
+                    k.SetValue("ZeusAudioControlBeta07", "\"" + exe + "\"");
+            }
+            else k.DeleteValue("ZeusAudioControlBeta07", false);
+        }
+        catch { }
+    }
+    private void AutoStart_Click(object sender, RoutedEventArgs e)
+    {
+        RestoreStartup();
+        try { ProfileFile.Write(PreferencesPath, CurrentPreferences()); } catch { }
+    }
     private void Export_Click(object sender, RoutedEventArgs e)
     {
         try
