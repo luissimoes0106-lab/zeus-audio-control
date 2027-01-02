@@ -1,5 +1,9 @@
 # Changelog
 
+## Beta 0.14.3
+
+- Correcao urgente de abertura: renderizacao por software apos UCEERR_RENDERTHREADFAILURE (0x88980406) na 0.14.2; logos transparentes mantidas, perfis intactos.
+
 ## Beta 0.14.2
 
 - Logos/fotos 3D das 5 cores sem fundo preto (transparente) no app, ícone e página de download — sem quadrado preto, brilho/cor mantidos.

@@ -1,4 +1,4 @@
-# ZEUS Audio Control Beta 0.14.2
+# ZEUS Audio Control Beta 0.14.3
 
 Aplicativo offline, gratuito e de código aberto para controlar e processar áudio no Windows. A Beta 0.7 inclui um painel de dispositivos, equalizador de dez bandas, controles de voz, rotas WASAPI e diagnóstico de latência. Licença MIT.
 
