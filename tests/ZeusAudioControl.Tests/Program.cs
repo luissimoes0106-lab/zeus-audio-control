@@ -823,6 +823,8 @@ var tests = new (string, Action)[]
         Check(AccountRules.ValidPassword("12345678") && !AccountRules.ValidPassword("curta"));
         var session = new AccountRules.SavedSession(
             new AccountRules.User("2", "arthur@x.com", "Arthur", "user"), 2000);
+        Check(new AccountRules.User("1", "luis@x.com", "Luis", "admin").DisplayName == "Luis");
+        Check(new AccountRules.User("3", "arthur@x.com", "", "user").DisplayName == "arthur");
         Check(AccountRules.SessionAlive(session, 1000));
         Check(!AccountRules.SessionAlive(session, 3000));
         Check(!AccountRules.SessionAlive(null, 1000));
