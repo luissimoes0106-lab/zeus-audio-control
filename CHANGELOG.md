@@ -1,5 +1,9 @@
 # Changelog
 
+## Beta 0.14.2
+
+- Logos/fotos 3D das 5 cores sem fundo preto (transparente) no app, ícone e página de download — sem quadrado preto, brilho/cor mantidos.
+
 ## Beta 0.14.1
 
 - Conta ZEUS é uma só: criou na página, entra no app com o mesmo e-mail/senha (e vice-versa). Menu Conta mostra nome em destaque + e-mail + papel (admin/usuário), nome salvo junto da sessão e atualizado do servidor ao abrir. Na página, logado mostra "Olá, nome".
