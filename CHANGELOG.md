@@ -1,7 +1,12 @@
 # Changelog
 
+## Beta 0.15.0
+
+- Nova secao Mouse FPS (objetivo FPS, sem macro/injecao/risco de ban): calculadora eDPI/cm360 + conversor CS2/Valorant/Apex/Overwatch, checklist seguro lendo aceleracao e velocidade reais do Windows, teste de polling/clique/double-click e perfis de mouse salvos. Pensado pro Delux M900 Pro (PAW3395); DPI/polling/LOD seguem no driver oficial Delux. Audio/mic/perfis/rota/conta/tema intactos.
+
 ## Beta 0.14.3
 
+- Iniciar com o Windows garantido: instalador/atualizacao gravam a chave de inicializacao e o app a repara a cada abertura (padrao ligado, inclusive quem ja usava; desmarcar no app e respeitado). Luis reiniciou e o ZEUS nao tinha aberto.
 - Correcao urgente de abertura: renderizacao por software apos UCEERR_RENDERTHREADFAILURE (0x88980406) na 0.14.2; logos transparentes mantidas, perfis intactos.
 
 ## Beta 0.14.2
