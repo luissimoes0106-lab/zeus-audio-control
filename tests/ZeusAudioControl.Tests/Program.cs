@@ -815,6 +815,23 @@ var tests = new (string, Action)[]
         Check(UpdateCheck.ParseAutoCheck(null) && UpdateCheck.ParseAutoCheck("on") && !UpdateCheck.ParseAutoCheck(" OFF "));
         Check(UpdateCheck.FormatAutoCheck(false) == "off");
     }),
+    ("Account rules: admin is primary, user is common, session persists", () =>
+    {
+        Check(new AccountRules.User("1", "luis@x.com", "Luis", "admin").IsAdmin);
+        Check(!new AccountRules.User("2", "arthur@x.com", "Arthur", "user").IsAdmin);
+        Check(AccountRules.ValidEmail("arthur@x.com") && !AccountRules.ValidEmail("sem-arroba"));
+        Check(AccountRules.ValidPassword("12345678") && !AccountRules.ValidPassword("curta"));
+        var session = new AccountRules.SavedSession(
+            new AccountRules.User("2", "arthur@x.com", "Arthur", "user"), 2000);
+        Check(AccountRules.SessionAlive(session, 1000));
+        Check(!AccountRules.SessionAlive(session, 3000));
+        Check(!AccountRules.SessionAlive(null, 1000));
+        // Perfis prontos 0.14: Call/Meet presenca alta + IA leve;
+        // Jogar/CS IA forte. Sem dado de dispositivo.
+        Check(FirstRunSeed.ReferenceVoice.Presence == 6 && FirstRunSeed.ReferenceVoice.AiNoise == 33);
+        Check(FirstRunSeed.CompetitiveVoice.AiNoise == 70 && FirstRunSeed.CompetitiveVoice.Noise == 80);
+        Check(SetupWizardRules.StepCount == 6);
+    }),
     ("Guided setup only auto-opens for a seeded first run", () =>
     {
         Check(SetupWizardRules.ShouldAutoOpen(seededFirstRun: true, state: null, uiSmoke: false));
