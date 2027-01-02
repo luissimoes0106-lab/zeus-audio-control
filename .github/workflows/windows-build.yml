@@ -80,18 +80,18 @@ jobs:
           cp -r licenses dist/portable/
           cd dist/portable
           test -s rnnoise.dll
-          zip -qr ../ZEUS-Audio-Control-Beta-0.13.5-Portable-x64.zip ZeusAudioControl.exe rnnoise.dll LICENSE licenses
+          zip -qr ../ZEUS-Audio-Control-Beta-0.14-Portable-x64.zip ZeusAudioControl.exe rnnoise.dll LICENSE licenses
           cd ..
-          cp portable/ZeusAudioControl.exe ZEUS-Audio-Control-Beta-0.13.5-Portable-x64.exe
-          packages=(ZEUS-Audio-Control-Beta-0.13.5-{Portable-x64.zip,Portable-x64.exe,Setup-x64.exe})
+          cp portable/ZeusAudioControl.exe ZEUS-Audio-Control-Beta-0.14-Portable-x64.exe
+          packages=(ZEUS-Audio-Control-Beta-0.14-{Portable-x64.zip,Portable-x64.exe,Setup-x64.exe})
           for package in "${packages[@]}"; do test -s "$package"; done
           sha256sum "${packages[@]}" > SHA256SUMS.txt
-          cp ../CHANGELOG.md ../docs/BETA-0.13.md .
-          zip -q ZEUS-Audio-Control-Beta-0.13.5-Complete-x64.zip "${packages[@]}" SHA256SUMS.txt CHANGELOG.md BETA-0.13.md
-          sha256sum ZEUS-Audio-Control-Beta-0.13.5-Complete-x64.zip >> SHA256SUMS.txt
-          unzip -t ZEUS-Audio-Control-Beta-0.13.5-Complete-x64.zip
+          cp ../CHANGELOG.md ../docs/BETA-0.14.md .
+          zip -q ZEUS-Audio-Control-Beta-0.14-Complete-x64.zip "${packages[@]}" SHA256SUMS.txt CHANGELOG.md BETA-0.14.md
+          sha256sum ZEUS-Audio-Control-Beta-0.14-Complete-x64.zip >> SHA256SUMS.txt
+          unzip -t ZEUS-Audio-Control-Beta-0.14-Complete-x64.zip
           sha256sum -c SHA256SUMS.txt
-          unzip -t ZEUS-Audio-Control-Beta-0.13.5-Portable-x64.zip
+          unzip -t ZEUS-Audio-Control-Beta-0.14-Portable-x64.zip
       - uses: actions/upload-artifact@v4
         with:
           name: ZeusAudioControl-win-x64
@@ -145,8 +145,8 @@ jobs:
           New-Item -ItemType Directory -Force (Split-Path $oldProfile) | Out-Null
           '{"Gain":4,"Enabled":true,"HighPass":true,"Gate":true,"Threshold":-46,"Compressor":true,"Presence":2,"Noise":18}' | Set-Content $oldProfile -Encoding utf8
           $before = (Get-FileHash $oldProfile).Hash
-          $installer = Start-Process dist/ZEUS-Audio-Control-Beta-0.13.5-Setup-x64.exe -WindowStyle Hidden -ArgumentList '/S' -Wait -PassThru
-          if ($installer.ExitCode -ne 0 -or !(Test-Path $app) -or !(Test-Path $shortcut) -or (Get-Item $app).VersionInfo.ProductVersion -notlike '0.13.5*') {
+          $installer = Start-Process dist/ZEUS-Audio-Control-Beta-0.14-Setup-x64.exe -WindowStyle Hidden -ArgumentList '/S' -Wait -PassThru
+          if ($installer.ExitCode -ne 0 -or !(Test-Path $app) -or !(Test-Path $shortcut) -or (Get-Item $app).VersionInfo.ProductVersion -notlike '0.14*') {
             throw "Installation did not produce the executable and Start menu shortcut"
           }
           if (Test-Path $oldShortcut) { throw "Legacy shortcut was not migrated" }
@@ -158,7 +158,7 @@ jobs:
             }
           }
           if (!(Test-Path (Join-Path $install 'rnnoise.dll'))) { throw "rnnoise.dll was not installed" }
-          Expand-Archive dist/ZEUS-Audio-Control-Beta-0.13.5-Portable-x64.zip -DestinationPath portable
+          Expand-Archive dist/ZEUS-Audio-Control-Beta-0.14-Portable-x64.zip -DestinationPath portable
           if (!(Test-Path portable/rnnoise.dll)) { throw "rnnoise.dll missing from portable ZIP" }
           if ((Get-FileHash (Join-Path $install 'rnnoise.dll')).Hash -ne (Get-FileHash portable/rnnoise.dll).Hash) {
             throw "Installed rnnoise.dll differs from the portable rnnoise.dll"
@@ -203,28 +203,28 @@ jobs:
       contents: write
       actions: read
     concurrency:
-      group: zeus-public-beta-0.13.5
+      group: zeus-public-beta-0.14
       cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: ZeusAudioControl-win-x64
           path: dist
-      - name: Publish ZEUS Beta 0.13.5 release
+      - name: Publish ZEUS Beta 0.14 release
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           TARGET: ${{ github.sha }}
-          TAG: v0.13.5-beta
+          TAG: v0.14.0-beta
         shell: bash
         run: |
           set -euo pipefail
           cd dist
           assets=(
-            ZEUS-Audio-Control-Beta-0.13.5-Complete-x64.zip
-            ZEUS-Audio-Control-Beta-0.13.5-Setup-x64.exe
-            ZEUS-Audio-Control-Beta-0.13.5-Portable-x64.zip
-            ZEUS-Audio-Control-Beta-0.13.5-Portable-x64.exe
+            ZEUS-Audio-Control-Beta-0.14-Complete-x64.zip
+            ZEUS-Audio-Control-Beta-0.14-Setup-x64.exe
+            ZEUS-Audio-Control-Beta-0.14-Portable-x64.zip
+            ZEUS-Audio-Control-Beta-0.14-Portable-x64.exe
           )
           for asset in "${assets[@]}"; do test -s "$asset"; done
           mkdir -p public
@@ -241,11 +241,11 @@ jobs:
           fi
 
           cat > release-notes.md <<'NOTES'
-          Pré-release pública do ZEUS Audio Control Beta 0.13.5 para Windows x64.
+          Pré-release pública do ZEUS Audio Control Beta 0.14 para Windows x64.
 
-          **Como baixar e instalar:** baixe o **pacote completo** (`ZEUS-Audio-Control-Beta-0.13.5-Complete-x64.zip`), extraia o ZIP e rode o `ZEUS-Audio-Control-Beta-0.13.5-Setup-x64.exe` que está dentro dele. O pacote já traz o instalador, a versão portátil, o `SHA256SUMS.txt` e as notas da versão — Setup e portátil também estão anexados separados para a atualização automática.
+          **Como baixar e instalar:** baixe o **pacote completo** (`ZEUS-Audio-Control-Beta-0.14-Complete-x64.zip`), extraia o ZIP e rode o `ZEUS-Audio-Control-Beta-0.14-Setup-x64.exe` que está dentro dele. O pacote já traz o instalador, a versão portátil, o `SHA256SUMS.txt` e as notas da versão — Setup e portátil também estão anexados separados para a atualização automática.
 
-          - Correções 0.13.1-0.13.5: abertura e troca de tema nunca derrubam o ZEUS (brushes/imagens protegidos, crash.log), tema preto + segunda cor sem mescla de vermelho, Dashboard com hero e Tema/Cor no topo.\n          - Tema/cores: seletor no Dashboard com 5 logos novas (vermelho, roxo, amarelo, azul, verde); logo e cor de destaque mudam juntos, escolha salva. Ícone novo.\n          - Atualização automática: ao abrir, procura versão nova e atualiza em um clique (baixa, verifica SHA-256, backup, instala e reabre). Quem está na 0.12 ou anterior instala esta uma última vez na mão.\n          - Assistente guiado de primeira abertura: 5 passos simples (fone/microfone detectados, VB-CABLE, rota montada e iniciada com confirmação, teste de microfone com medidor ao vivo e resumo com Discord/CS2 = CABLE Output). Dá para pular e refazer em Configurações; quem já usa não é alterado.
+          - Correções 0.13.1-0.14: abertura e troca de tema nunca derrubam o ZEUS (brushes/imagens protegidos, crash.log), tema preto + segunda cor sem mescla de vermelho, Dashboard com hero e Tema/Cor no topo.\n          - Tema/cores: seletor no Dashboard com 5 logos novas (vermelho, roxo, amarelo, azul, verde); logo e cor de destaque mudam juntos, escolha salva. Ícone novo.\n          - Atualização automática: ao abrir, procura versão nova e atualiza em um clique (baixa, verifica SHA-256, backup, instala e reabre). Quem está na 0.12 ou anterior instala esta uma última vez na mão.\n          - Assistente guiado de primeira abertura: 5 passos simples (fone/microfone detectados, VB-CABLE, rota montada e iniciada com confirmação, teste de microfone com medidor ao vivo e resumo com Discord/CS2 = CABLE Output). Dá para pular e refazer em Configurações; quem já usa não é alterado.
           - Fone 3D refinado: modelo mais parecido com o H510-PRO real (conchas grandes e quase redondas, almofada do arco vermelha por dentro, microfone boom longo até o centro) e enquadramento com respiro no cartão, sem cortar o topo do arco.
           - Fone em 3D na tela principal: modelo 3D do fone de saída conectado, com a cor típica da marca, girando suave e arrastável.
           - Qualquer fone detectado: qualquer marca/tipo (Bluetooth, USB/dongle, cabo, earbuds ou caixa), com nome, marca, transporte e formato; conectar/desconectar atualiza na hora.
@@ -256,15 +256,15 @@ jobs:
           **Instalador não assinado:** esta pré-release ainda não tem assinatura de código (candidatura à SignPath Foundation enviada, aguardando resposta), então o Windows SmartScreen pode mostrar um alerta ao executar o instalador ("Mais informações" → "Executar assim mesmo"). Confira a integridade do pacote baixado comparando o SHA-256 dele com o `SHA256SUMS.txt` desta release antes de instalar. Execute o instalador com o ZEUS fechado.
           NOTES
 
-          gh release create "$TAG" public/ZEUS-Audio-Control-Beta-0.13.5-Complete-x64.zip public/ZEUS-Audio-Control-Beta-0.13.5-Setup-x64.exe public/ZEUS-Audio-Control-Beta-0.13.5-Portable-x64.zip public/ZEUS-Audio-Control-Beta-0.13.5-Portable-x64.exe public/SHA256SUMS.txt --repo "$REPOSITORY" \
-            --target "$TARGET" --draft --prerelease --title "ZEUS Audio Control Beta 0.13.5" --notes-file release-notes.md
+          gh release create "$TAG" public/ZEUS-Audio-Control-Beta-0.14-Complete-x64.zip public/ZEUS-Audio-Control-Beta-0.14-Setup-x64.exe public/ZEUS-Audio-Control-Beta-0.14-Portable-x64.zip public/ZEUS-Audio-Control-Beta-0.14-Portable-x64.exe public/SHA256SUMS.txt --repo "$REPOSITORY" \
+            --target "$TARGET" --draft --prerelease --title "ZEUS Audio Control Beta 0.14" --notes-file release-notes.md
           gh release view "$TAG" --repo "$REPOSITORY" --json isDraft,isPrerelease,targetCommitish,assets \
             --jq 'select(.isDraft and .isPrerelease) | .targetCommitish + "\n" + ([.assets[].name] | sort | join("\n"))' > draft.txt
           printf '%s\nSHA256SUMS.txt\n%s\n%s\n%s\n%s\n' "$TARGET" \
-            "ZEUS-Audio-Control-Beta-0.13.5-Complete-x64.zip" \
-            "ZEUS-Audio-Control-Beta-0.13.5-Portable-x64.exe" \
-            "ZEUS-Audio-Control-Beta-0.13.5-Portable-x64.zip" \
-            "ZEUS-Audio-Control-Beta-0.13.5-Setup-x64.exe" > expected.txt
+            "ZEUS-Audio-Control-Beta-0.14-Complete-x64.zip" \
+            "ZEUS-Audio-Control-Beta-0.14-Portable-x64.exe" \
+            "ZEUS-Audio-Control-Beta-0.14-Portable-x64.zip" \
+            "ZEUS-Audio-Control-Beta-0.14-Setup-x64.exe" > expected.txt
           diff -u expected.txt draft.txt
           gh release edit "$TAG" --repo "$REPOSITORY" --draft=false --prerelease --latest=false
           test "$(gh api "repos/$REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')" = "$TARGET"
