@@ -1,3 +1,6 @@
+## Beta 0.17.0
+- Mouse brabo: bateria real Delux M900 Pro pelo receiver, diagnóstico delay passo a passo, anti-spin-out, config recomendada. Audio intacto.
+
 ## Beta 0.16.0
 - Mouse FPS: benchmark, perfis por jogo, guia, histórico, export/import, checklist Delux.
 
