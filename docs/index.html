@@ -53,7 +53,7 @@
     <button id="sair" style="display:none;width:100%;background:none;color:#aaa;padding:10px;border:0;cursor:pointer">Sair da conta</button>
   </div>
   <a class="btn" id="baixar" href="#" style="opacity:.45;pointer-events:none">⬇ BAIXAR GRÁTIS</a>
-  <div class="ver">Versão atual: <b id="versao">Beta 0.14</b> · Windows 10/11 64-bit</div>
+  <div class="ver">Versão atual: <b id="versao">Beta 0.14.1</b> · Windows 10/11 64-bit</div>
   <p class="warn">O Windows pode mostrar um aviso do SmartScreen na primeira instalação (app novo, ainda sem assinatura). Clique em <b>“Mais informações” → “Executar assim mesmo”</b>.</p>
 </header>
 <section>
@@ -92,8 +92,8 @@ const API="https://zeus-accounts.gustavoluis0106.workers.dev";
 const $=id=>document.getElementById(id);
 async function api(path,body,token){const r=await fetch(API+path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw new Error(d.error||"Erro. Tenta de novo.");return d;}
 async function liberaDownload(token){const d=await api("/api/download",null,token);$("baixar").href=d.url;$("baixar").style.opacity=1;$("baixar").style.pointerEvents="auto";$("versao").textContent=d.version.replace(/^v/,"Beta ").replace(/-beta.*$/,"");}
-function mostraLogado(user,token){$("conta-form").style.display="none";$("sair").style.display="block";$("convite-admin").style.display=user.role==="admin"?"block":"none";$("conta-status").textContent="Logado como "+user.email+" ("+(user.role==="admin"?"admin":"usuário")+"). Download liberado 👇";liberaDownload(token).catch(e=>$("conta-status").textContent=e.message);}
-async function submit(criar){try{const d=await api(criar?"/api/register":"/api/login",{name:$("nome").value,email:$("email").value,password:$("senha").value,inviteCode:$("convite").value});localStorage.setItem("zeus-token",d.token);localStorage.setItem("zeus-user",JSON.stringify(d.user));mostraLogado(d.user,d.token);}catch(e){$("conta-status").textContent=e.message;}}
+function mostraLogado(user,token){$("conta-form").style.display="none";$("sair").style.display="block";$("convite-admin").style.display=user.role==="admin"?"block":"none";$("conta-titulo").textContent="Olá, "+((user.name||"").trim()||user.email.split("@")[0])+" 👋";$("conta-status").textContent=user.email+" · "+(user.role==="admin"?"admin (primário)":"usuário")+". Download liberado 👇";liberaDownload(token).catch(e=>$("conta-status").textContent=e.message);}
+async function submit(criar){try{const d=await api(criar?"/api/register":"/api/login",{name:$("nome").value,email:$("email").value,password:$("senha").value,inviteCode:$("convite").value});localStorage.setItem("zeus-token",d.token);localStorage.setItem("zeus-user",JSON.stringify(d.user));mostraLogado(d.user,d.token);if(criar&&d.emailSent)$("conta-status").textContent+=" Mandamos um e-mail de boas-vindas pra "+d.user.email+".";}catch(e){$("conta-status").textContent=e.message;}}
 $("entrar").onclick=()=>submit(false);$("criar").onclick=()=>submit(true);
 $("sair").onclick=async()=>{try{await api("/api/logout",{},localStorage.getItem("zeus-token"));}catch(e){}localStorage.removeItem("zeus-token");localStorage.removeItem("zeus-user");location.reload();};
 $("convite-admin").onclick=async()=>{try{const d=await api("/api/admin/invites",{},localStorage.getItem("zeus-token"));$("conta-status").textContent="Código de convite: "+d.inviteCode+" (14 dias, uso único)";}catch(e){$("conta-status").textContent=e.message;}};
