@@ -8,7 +8,7 @@ Unicode true
 !define APP_DIR "../dist/portable"
 !endif
 !ifndef APP_VERSION
-!define APP_VERSION "0.14.1"
+!define APP_VERSION "0.14.2"
 !endif
 !ifndef OUTPUT
 !define OUTPUT "../dist/ZEUS-Audio-Control-Beta-${APP_VERSION}-Setup-x64.exe"
