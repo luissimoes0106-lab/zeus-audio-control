@@ -161,6 +161,21 @@ public partial class MainWindow
         var importBtn = new Button { Content = "Importar perfis de mouse (JSON)", Margin = new Thickness(0,4,0,0) };
         importBtn.Click += (_,_) => { var d=new Microsoft.Win32.OpenFileDialog{Filter="JSON|*.json"}; if(d.ShowDialog()==true){ var l=ProfileFile.Read<List<MouseRules.MouseProfile>>(d.FileName); ProfileFile.Write(MouseProfilesPath,l); ShowProfiles(); } };
         stack.Children.Add(exportBtn); stack.Children.Add(importBtn);
+
+        // 0.17: bateria real Delux + diagnóstico delay/spin-out.
+        stack.Children.Add(Title("Bateria do Delux M900 Pro (leitura real)"));
+        var battery = Note("Lendo bateria pelo receiver 2.4G… mexe o mouse pra acordar.");
+        stack.Children.Add(battery);
+        _ = DeluxBatteryReader.ReadAsync().ContinueWith(task =>
+            Dispatcher.Invoke(() => battery.Text = task.Result is { } b
+                ? $"🔋 {MouseRules.BatteryAdvice(b.Percent, b.Charging)}"
+                : MouseRules.BatteryAdvice(null, false)));
+        stack.Children.Add(Title("Diagnóstico de delay — passo a passo"));
+        foreach (var step in MouseRules.DelayDiagnosis) stack.Children.Add(Note(step));
+        stack.Children.Add(Title("Anti-spin-out (sensor olhando pro céu)"));
+        foreach (var step in MouseRules.AntiSpinout) stack.Children.Add(Note("• " + step));
+        stack.Children.Add(Note("Teste guiado: 1) limpa lente 2) polling 1000 Hz 3) receiver perto 4) bateria >30% 5) flicks rápidos 180° no pad e no CS2. Anota antes/depois no histórico de testes acima — se zerou, era config/rádio; se continua no cabo, pad fosco e lente limpa, é sensor/firmware."));
+        stack.Children.Add(Note("Config braba recomendada M900 Pro: 800 DPI · 1000 Hz (2000 só testando FPS) · LOD 1 mm (2 mm se spin-out em pad macio) · debounce 4 ms · motion sync OFF a 1000 Hz / ON a 2000+ · ripple OFF · angle snapping OFF · aceleração OFF · sensor HP · sleep 10+ min · receiver no extensor perto do pad."));
         window.Show();
     }
 }

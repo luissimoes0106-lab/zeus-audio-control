@@ -56,6 +56,42 @@ public static class MouseRules
 
     public static bool DoubleClickSuspect(double intervalMs) => intervalMs is > 0 and < 80;
 
+    // Diagnóstico delay/spin-out (Delux M900 Pro PAW3395 650 IPS/50G:
+    // spin-out quase nunca é limite do sensor — é lente, LOD, superfície,
+    // receiver/interferência, bateria ou polling alto demais pro PC).
+    public static string[] DelayDiagnosis =>
+    [
+        "1) Receiver longe/atrás do PC ou em USB 3.0: usa extensor, dongle 15-30 cm do mousepad, linha de vista, longe de roteador. USB 3.0 gera ruído 2.4 GHz.",
+        "2) Polling 4K/8K pesando CPU: testa 1000 Hz. Se FPS/frame-time melhorar, delay era polling. 1000 Hz = padrão pro; 2000 só se não cair FPS.",
+        "3) Motion Sync: a 1000 Hz custa ~0,5 ms; desliga pra menor delay ou sobe polling pra 2000+ com ele ligado. Testa os dois.",
+        "4) Ripple/smoothing e DPI alto: fica 400/800/1600 DPI. DPI gigante entra smoothing e piora microajuste.",
+        "5) Angle snapping e aceleração no driver Delux: OFF sempre (raw input do CS2 não remove isso).",
+        "6) Debounce: 4 ms equilíbrio; 1-2 ms clique mais rápido com risco double-click; 8+ ms clique lento.",
+        "7) Bateria baixa e sleep: abaixo de ~20% carrega; sleep timer maior em partida. Bateria 400 mAh: ~65 h a 1K, ~30 h a 2K/4K/8K.",
+        "8) Windows: aceleração OFF, ponteiro 6/11, energia Alto desempenho, suspensão seletiva USB desligada.",
+        "9) Teste cabo USB 5 min: se delay some no cabo, é rádio/receiver; se continua, é config/superfície/sensor.",
+    ];
+    public static string[] AntiSpinout =>
+    [
+        "Limpa lente do sensor (flash do celular, ar seco): 1 fio de cabelo faz PAW3395 olhar pro céu.",
+        "LOD: 1 mm normal; se pad macio grosso, skate grosso ou tilt ao resetar, testa 2 mm — LOD baixo demais perde foco no swipe.",
+        "Superfície: pad tecido fosco liso; vidro/brilho/estampa forte confunde sensor. Testa folha fosca pra separar pad de sensor.",
+        "Skates: confere se não descolou/empilhou; altura irregular muda foco no meio do flick.",
+        "Receiver perto + bateria carregada + polling 1000 Hz no teste: elimina rádio e CPU da equação.",
+        "Se spin-out continua lento, limpo, pad fosco, cabo e 1000 Hz: aí sim suspeita sensor/firmware — garantia.",
+    ];
+    public static string BatteryAdvice(int? percent, bool charging) => percent switch
+    {
+        null => "Bateria não lida: acorda o mouse (mexe), confere receiver 2.4G e tenta de novo. No cabo, nível congela — desliga/liga na chave pra remediar.",
+        _ when charging => $"Carregando ({percent}% última medição; nível congela no cabo, desliga/liga pra atualizar).",
+        <= 15 => $"⚠️ Bateria {percent}% — carrega antes de partida, bateria baixa causa dropout/delay.",
+        <= 30 => $"Bateria {percent}% — ok pra jogar, carrega depois.",
+        _ => $"Bateria {percent}% — tranquilo."
+    };
+    // Report HID M900 Pro: 03 3d 40 <estado> <percent> (estado 2=cheio,3=carregando)
+    public static (int Percent, bool Charging)? ParseDeluxPower(ReadOnlySpan<byte> b) =>
+        b.Length >= 5 && b[0]==0x03 && b[1]==0x3d && b[2]==0x40 && b[4] is >=1 and <=100
+            ? (b[3]==2 ? 100 : b[4], b[3]==3) : null;
     public static string PollingAdvice(int hz) => hz switch
     {
         <= 0 => "mede no teste abaixo",
