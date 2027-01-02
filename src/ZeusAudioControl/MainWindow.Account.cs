@@ -102,14 +102,19 @@ public partial class MainWindow
             body.Children.Clear();
             body.Children.Add(new TextBlock
             {
-                Text = L($"Logado como {session.User.Email}", $"Signed in as {session.User.Email}"),
-                FontSize = 17, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap
+                Text = session.User.DisplayName,
+                FontSize = 22, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap
+            });
+            body.Children.Add(new TextBlock
+            {
+                Text = session.User.Email,
+                FontSize = 14, TextWrapping = TextWrapping.Wrap
             });
             body.Children.Add(new TextBlock
             {
                 Text = L($"{session.User.RoleLabelPt} · sessão salva neste PC, continua logado ao reabrir o ZEUS.",
                     $"{session.User.Role} · session saved on this PC, stays signed in."),
-                TextWrapping = TextWrapping.Wrap
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0)
             });
             if (session.User.IsAdmin)
             {
@@ -167,7 +172,7 @@ public partial class MainWindow
             var name = Field(L("Nome", "Name"));
             var email = Field("E-mail");
             var passwordField = Field(L("Senha (mín. 8 caracteres)", "Password (min. 8)"), password: true);
-            var invite = Field(L("Código de convite (só pra criar conta nova)", "Invite code (new accounts)"));
+            var invite = Field(L("Código de convite (opcional)", "Invite code (optional)"));
             string Password() => ((PasswordBox)passwordField.Tag).Password;
 
             async Task Submit(bool register)
@@ -192,8 +197,11 @@ public partial class MainWindow
                         result.GetProperty("expiresAt").GetInt64());
                     status.Text = "";
                     ShowLoggedIn(LoadAccount()!);
-                    Footer.Text = L($"Conta ZEUS: logado como {user.Email} ({user.RoleLabelPt}).",
-                        $"ZEUS account: signed in as {user.Email}.");
+                    Footer.Text = L($"Conta ZEUS: {user.DisplayName} · {user.Email} ({user.RoleLabelPt}).",
+                        $"ZEUS account: {user.DisplayName} · {user.Email}.");
+                    if (register && result.TryGetProperty("emailSent", out var sent) && sent.ValueKind == System.Text.Json.JsonValueKind.True)
+                        status.Text = L($"Conta criada, {user.DisplayName}! Mandamos um e-mail de boas-vindas pra {user.Email}.",
+                            $"Account created! Welcome e-mail sent to {user.Email}.");
                 }
                 catch (Exception error) { status.Text = error.Message; }
             }
@@ -208,7 +216,27 @@ public partial class MainWindow
         }
 
         var saved = LoadAccount();
-        if (saved is not null) ShowLoggedIn(saved); else ShowLoggedOut();
+        if (saved is not null)
+        {
+            ShowLoggedIn(saved);
+            // Atualiza nome/e-mail/papel do servidor e persiste junto da
+            // sessão (DPAPI): ao reabrir, o nome já aparece certo.
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var me = await AccountApi("/api/me", null, LoadAccountToken());
+                    var fresh = ParseUser(me);
+                    if (fresh != saved.User)
+                    {
+                        SaveAccount(fresh, LoadAccountToken() ?? "", saved.ExpiresAtMs);
+                        window.Dispatcher.Invoke(() => ShowLoggedIn(LoadAccount()!));
+                    }
+                }
+                catch { /* offline: segue com o salvo */ }
+            });
+        }
+        else ShowLoggedOut();
         window.ShowDialog();
     }
 }

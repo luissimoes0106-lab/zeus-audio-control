@@ -15,6 +15,11 @@ internal static class AccountRules
     internal sealed record User(string Id, string Email, string Name, string Role)
     {
         public bool IsAdmin => Role == "admin";
+        // Nome visível no app: nome cadastrado; se a pessoa não preencheu,
+        // usa a parte do e-mail antes do @ (nunca fica sem nome na tela).
+        public string DisplayName => !string.IsNullOrWhiteSpace(Name)
+            ? Name.Trim()
+            : Email.Split('@')[0];
         public string RoleLabelPt => IsAdmin ? "Admin (primário)" : "Usuário";
     }
 
