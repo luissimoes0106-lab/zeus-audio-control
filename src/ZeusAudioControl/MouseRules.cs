@@ -5,7 +5,26 @@ namespace ZeusAudioControl;
 // risco de ban. ZEUS de áudio/mic/perfis/rota/conta/tema intacto.
 public static class MouseRules
 {
-    public sealed record MouseProfile(string Name, int Dpi, double Cs2Sens, int PollingHz);
+    public sealed record MouseProfile(string Name, int Dpi, double Cs2Sens, int PollingHz,
+        string Game = "CS2", int LodMm = 1, int DebounceMs = 4);
+    public sealed record MouseTest(string When, int PollingHz, int Clicks, int DoubleSuspects, double AvgClickGapMs);
+
+    // Presets por jogo (benchmark pros): troca manual, nada automático no jogo.
+    public static MouseProfile[] GamePresets =>
+    [
+        new("CS2 Competitivo", 800, 1.0, 1000, "CS2", 1, 4),
+        new("Valorant", 800, 0.31, 1000, "Valorant", 1, 4),
+        new("Apex Legends", 800, 1.0, 1000, "Apex", 1, 4),
+        new("Overwatch 2", 800, 3.33, 1000, "Overwatch", 1, 4),
+        new("AWP / braço", 400, 1.8, 1000, "CS2", 1, 6),
+        new("Desktop / call", 1600, 1.0, 500, "Desktop", 2, 8),
+    ];
+
+    public static string GuideFor(MouseProfile p) =>
+        $"{p.Game}: {p.Dpi} DPI · polling {p.PollingHz} Hz · LOD {p.LodMm} mm · debounce {p.DebounceMs} ms — " +
+        (p.PollingHz >= 4000 ? "polling alto pesa CPU/bateria; se FPS cair, volta 1000 Hz." :
+         p.DebounceMs <= 2 ? "debounce baixo = clique rápido, risco double-click se switch gasto." :
+         "equilíbrio competitivo sem zoar FPS.");
 
     public static double Edpi(int dpi, double sens) => dpi * sens;
 

@@ -138,6 +138,29 @@ public partial class MainWindow
         };
         stack.Children.Add(Note("Nome do perfil:")); stack.Children.Add(nameBox);
         stack.Children.Add(save); stack.Children.Add(saved); ShowProfiles();
+
+        // Benchmark: presets por jogo + guia + histórico + export/import + Delux.
+        stack.Children.Add(Title("Perfis por jogo (benchmark pros, troca manual)"));
+        foreach (var preset in MouseRules.GamePresets)
+        {
+            var b = new Button { Content = $"{preset.Name} — {preset.Dpi} DPI · {preset.PollingHz} Hz", Margin = new Thickness(0,4,0,0) };
+            b.Click += (_,_) => { dpiBox.Text = preset.Dpi.ToString(); sensBox.Text = preset.Cs2Sens.ToString("0.00", CultureInfo.InvariantCulture); nameBox.Text = preset.Name; saved.Text = MouseRules.GuideFor(preset); };
+            stack.Children.Add(b);
+        }
+        stack.Children.Add(Note("Guia rápido: DPI 400/800, polling 1000 Hz (2000 só se FPS não cair), LOD 1 mm, debounce 4 ms (0-2 rápido mas double-click se switch gasto, 8+ seguro mas clique mais lento). Aceleração e angle snapping OFF no driver."));
+        stack.Children.Add(Title("Driver Delux M900 Pro — passo a passo"));
+        stack.Children.Add(Note("1) Abre driver oficial Delux  2) DPI: deixa só 400 e 800 ativos  3) Polling 1000 Hz (8K só com receiver 8K e testando FPS)  4) LOD 1 mm  5) Debounce 4 ms  6) Aceleração/angle snapping OFF  7) Salva na memória do mouse e fecha o driver — ZEUS não precisa dele aberto jogando."));
+        var historyPath = Path.Combine(Path.GetDirectoryName(_settingsPath)!, "mouse-tests.json");
+        var hist = Note("");
+        void ShowHistory(){ try{ var l = File.Exists(historyPath) ? ProfileFile.Read<List<MouseRules.MouseTest>>(historyPath) : []; hist.Text = l.Count==0 ? "Sem testes salvos." : string.Join("\n", l.TakeLast(5).Select(x=>$"• {x.When}: ~{x.PollingHz} Hz · {x.Clicks} cliques · double suspeito {x.DoubleSuspects} · intervalo médio {x.AvgClickGapMs:0} ms")); }catch{ hist.Text="Histórico indisponível."; } }
+        var saveTest = new Button { Content = "Salvar teste no histórico", Margin = new Thickness(0,8,0,0) };
+        saveTest.Click += (_,_) => { try{ var gaps = clicks.Zip(clicks.Skip(1),(a,b)=>b-a).ToList(); var l = File.Exists(historyPath) ? ProfileFile.Read<List<MouseRules.MouseTest>>(historyPath) : []; l.Add(new MouseRules.MouseTest(DateTime.Now.ToString("dd/MM HH:mm"), moves.Count, clicks.Count, gaps.Count(g=>MouseRules.DoubleClickSuspect(g)), gaps.Count>0?gaps.Average():0)); ProfileFile.Write(historyPath,l); ShowHistory(); }catch(Exception e){ hist.Text=e.Message; } };
+        stack.Children.Add(saveTest); stack.Children.Add(hist); ShowHistory();
+        var exportBtn = new Button { Content = "Exportar perfis de mouse (JSON)", Margin = new Thickness(0,8,0,0) };
+        exportBtn.Click += (_,_) => { var d=new Microsoft.Win32.SaveFileDialog{Filter="JSON|*.json",FileName="zeus-mouse-perfis.json"}; if(d.ShowDialog()==true && File.Exists(MouseProfilesPath)) File.Copy(MouseProfilesPath,d.FileName,true); };
+        var importBtn = new Button { Content = "Importar perfis de mouse (JSON)", Margin = new Thickness(0,4,0,0) };
+        importBtn.Click += (_,_) => { var d=new Microsoft.Win32.OpenFileDialog{Filter="JSON|*.json"}; if(d.ShowDialog()==true){ var l=ProfileFile.Read<List<MouseRules.MouseProfile>>(d.FileName); ProfileFile.Write(MouseProfilesPath,l); ShowProfiles(); } };
+        stack.Children.Add(exportBtn); stack.Children.Add(importBtn);
         window.Show();
     }
 }
