@@ -1,3 +1,6 @@
+## Beta 0.16.0
+- Mouse FPS: benchmark, perfis por jogo, guia, histórico, export/import, checklist Delux.
+
 # Changelog
 
 ## Beta 0.15.0
