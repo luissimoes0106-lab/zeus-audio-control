@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        InitializeTheme();
         ProtectSavedDataBeforeHomeModes();
         MigrateEarlierSettings();
         SeedFirstRunDefaults();
@@ -80,6 +81,7 @@ public partial class MainWindow : Window
         _timer.Tick += (_, _) => PollAudio();
         _timer.Start();
         SystemEvents.SessionEnding += OnSessionEnding;
+        Loaded += (_, _) => StartAutoUpdateCheck();
         Closed += (_, _) =>
         {
             SystemEvents.SessionEnding -= OnSessionEnding;

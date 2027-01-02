@@ -10,8 +10,24 @@ namespace ZeusAudioControl;
 
 public partial class MainWindow
 {
-    private static BitmapImage BrandImage(string name) =>
-        new(new Uri($"pack://application:,,,/{name}", UriKind.Absolute));
+    // Imagem de marca nunca pode derrubar a abertura (bug 0.13.1: PNG RGB
+    // sem alfa no .ico fez o decodificador do Windows rejeitar a imagem no
+    // XAML e o app fechava antes de mostrar a janela). Decodifica ja aqui;
+    // se falhar, volta null e a janela abre sem logo/icone.
+    private static BitmapImage? BrandImage(string name)
+    {
+        try
+        {
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.UriSource = new Uri($"pack://application:,,,/{name}", UriKind.Absolute);
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+        catch { return null; }
+    }
 
     private (Window Window, StackPanel Body) BrandWindow(string title)
     {
@@ -104,10 +120,10 @@ public partial class MainWindow
     private void AboutZeus_Click(object sender, RoutedEventArgs e)
     {
         var (window, body) = BrandWindow(L("Atualizações do ZEUS", "ZEUS updates"));
-        body.Children.Add(new TextBlock { Text = "ZEUS Audio Control · Beta 0.12", FontWeight = FontWeights.SemiBold });
+        body.Children.Add(new TextBlock { Text = $"ZEUS Audio Control · Beta {InstalledDisplay} " + L("(versão instalada)", "(installed version)"), FontWeight = FontWeights.SemiBold });
         var releases = new Button
         {
-            Content = L("Ver versões no GitHub", "View releases on GitHub"),
+            Content = L("Ver versões no GitHub (opcional)", "View releases on GitHub (optional)"),
             HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0)
         };
         releases.Click += (_, _) =>
@@ -118,14 +134,16 @@ public partial class MainWindow
             }
             catch (Exception error) { MessageBox.Show(window, error.Message, window.Title); }
         };
-        body.Children.Add(releases);
         var updates = new Button
         {
-            Content = L("Verificar atualizações", "Check for updates"),
-            HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0)
+            Content = L("Verificar e atualizar (1 clique)", "Check and update (one click)"),
+            HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0)
         };
         updates.Click += (_, _) => ShowUpdates(window, releases.RaiseEvent);
         body.Children.Add(updates);
+        releases.Margin = new Thickness(0, 8, 0, 0);
+        releases.Opacity = 0.75;
+        body.Children.Add(releases);
         window.ShowDialog();
     }
     private void ShowUpdates(Window owner, Action<RoutedEventArgs> openReleases)
@@ -134,54 +152,29 @@ public partial class MainWindow
         window.Owner = owner;
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = L("Consultando versões públicas…", "Checking public releases…") };
         body.Children.Add(status);
-        var open = new Button { Content = L("Abrir GitHub Releases", "Open GitHub Releases"), Margin = new Thickness(0, 10, 0, 0) };
+        var auto = new CheckBox
+        {
+            Content = L("Verificar automaticamente ao abrir o ZEUS", "Check automatically when ZEUS opens"),
+            IsChecked = AutoUpdateEnabled, Margin = new Thickness(0, 10, 0, 0)
+        };
+        auto.Click += (_, _) => AutoUpdateEnabled = auto.IsChecked == true;
+        body.Children.Add(auto);
+        var download = new Button { IsEnabled = false, Content = L("Atualizar agora (1 clique)", "Update now (one click)"), Margin = new Thickness(0, 10, 0, 0), FontWeight = FontWeights.SemiBold };
+        var open = new Button { Content = L("Abrir GitHub Releases (opcional)", "Open GitHub Releases (optional)"), Opacity = 0.75 };
         open.Click += (_, _) => openReleases(new RoutedEventArgs(Button.ClickEvent));
-        body.Children.Add(open);
-        var download = new Button { IsEnabled = false, Content = L("Baixar e verificar instalador", "Download and verify installer") };
         var recover = new Button { Content = L("Recuperar cópia anterior", "Recover previous copy") };
         body.Children.Add(download);
         body.Children.Add(recover);
-        string? releaseTag = null, installerName = null;
+        body.Children.Add(open);
         var updateRoot = Path.Combine(Path.GetDirectoryName(_settingsPath)!, "Updates");
         var cancellation = new CancellationTokenSource();
+        UpdateCheck.Release? release = null;
         download.Click += async (_, _) =>
         {
-            if (releaseTag is null || installerName is null) return;
-            download.IsEnabled = false;
-            recover.IsEnabled = false;
-            try
-            {
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token);
-                timeout.CancelAfter(TimeSpan.FromMinutes(4));
-                var token = timeout.Token;
-                var baseUrl = $"https://github.com/luissimoes0106-lab/zeus-audio-control/releases/download/{releaseTag}/";
-                using var client = new System.Net.Http.HttpClient();
-                using var checksum = await client.GetAsync(baseUrl + "SHA256SUMS.txt", System.Net.Http.HttpCompletionOption.ResponseHeadersRead, token);
-                checksum.EnsureSuccessStatusCode();
-                await using var checksumData = await checksum.Content.ReadAsStreamAsync(token);
-                var data = new byte[16385];
-                var length = await checksumData.ReadAtLeastAsync(data, data.Length, false, token);
-                if (length == data.Length) throw new InvalidDataException("Checksum manifest exceeds 16 KiB.");
-                var hash = UpdateFiles.HashFor(System.Text.Encoding.UTF8.GetString(data, 0, length), installerName);
-                var destination = Path.Combine(updateRoot, Guid.NewGuid().ToString("N"));
-                Directory.CreateDirectory(destination);
-                status.Text = L("Baixando pacote e verificando SHA-256…", "Downloading and checking SHA-256…");
-                using var response = await client.GetAsync(baseUrl + installerName, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, token);
-                response.EnsureSuccessStatusCode();
-                await using var package = await response.Content.ReadAsStreamAsync(token);
-                await UpdateFiles.CopyVerified(package, Path.Combine(destination, installerName), hash, UpdateFiles.MaximumPackage, token);
-                PersistIfChanged();
-                status.Text = L("Criando backup do executável e dos perfis…", "Backing up the executable and profiles…");
-                var backup = Path.Combine(destination, "Backup");
-                await UpdateFiles.Backup(Environment.ProcessPath!, Path.GetDirectoryName(_settingsPath)!, backup, token);
-                status.Text = L("Instalador verificado. Feche o ZEUS antes de executá-lo.", "Installer verified. Close ZEUS before running it.");
-                Process.Start(new ProcessStartInfo(destination) { UseShellExecute = true });
-            }
-            catch (Exception error) when (error is not OutOfMemoryException)
-            {
-                if (!cancellation.IsCancellationRequested) status.Text = error.Message;
-            }
-            finally { download.IsEnabled = recover.IsEnabled = true; }
+            if (release is null) return;
+            download.IsEnabled = recover.IsEnabled = false;
+            await DownloadAndInstallUpdate(release, message => status.Text = message);
+            download.IsEnabled = release?.CanInstall == true; recover.IsEnabled = true;
         };
         recover.Click += async (_, _) =>
         {
@@ -203,42 +196,32 @@ public partial class MainWindow
             {
                 if (!cancellation.IsCancellationRequested) status.Text = error.Message;
             }
-            finally { download.IsEnabled = releaseTag is not null; recover.IsEnabled = true; }
+            finally { download.IsEnabled = release?.CanInstall == true; recover.IsEnabled = true; }
         };
         window.Loaded += async (_, _) =>
         {
             try
             {
-                using var client = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(12) };
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("ZEUS-Audio-Control/0.7.3");
-                using var response = await client.GetAsync(
-                    "https://api.github.com/repos/luissimoes0106-lab/zeus-audio-control/releases?per_page=30", cancellation.Token);
-                response.EnsureSuccessStatusCode();
-                using var stream = await response.Content.ReadAsStreamAsync(cancellation.Token);
-                using var document = await System.Text.Json.JsonDocument.ParseAsync(stream, cancellationToken: cancellation.Token);
-                var versions = document.RootElement.EnumerateArray()
-                    .Where(release => !release.GetProperty("draft").GetBoolean())
-                    .Select(release => release.GetProperty("tag_name").GetString() ?? "")
-                    .Select(tag => (Tag: tag, Match: System.Text.RegularExpressions.Regex.Match(tag, @"^v(\d+\.\d+\.\d+)(?:-beta(?:\.(\d+))?)?$")))
-                    .Where(item => item.Match.Success && Version.TryParse(item.Match.Groups[1].Value, out _))
-                    .OrderByDescending(item => Version.Parse(item.Match.Groups[1].Value))
-                    .ThenByDescending(item => !item.Tag.Contains("-beta", StringComparison.Ordinal))
-                    .ThenByDescending(item => int.TryParse(item.Match.Groups[2].Value, out var revision) ? revision : 0)
-                    .ToArray();
-                var current = typeof(MainWindow).Assembly.GetName().Version ?? new Version(0, 7, 0, 0);
-                var newer = versions.FirstOrDefault(item => IsNewerRelease(item.Tag, Version.Parse(item.Match.Groups[1].Value), current));
-                if (newer.Tag is not null)
+                var (newer, latest) = await FetchReleaseInfo(cancellation.Token);
+                release = newer;
+                _availableUpdate = release;
+                download.IsEnabled = release?.CanInstall == true;
+                if (release is not null)
                 {
-                    var version = Version.Parse(newer.Match.Groups[1].Value);
-                    releaseTag = newer.Tag;
-                    installerName = $"ZEUS-Audio-Control-Beta-{(version.Build == 0 ? version.ToString(2) : version.ToString(3))}-Setup-x64.exe";
-                    download.IsEnabled = true;
+                    download.Content = L($"Atualizar pra Beta {release.DisplayVersion} (1 clique)",
+                                         $"Update to Beta {release.DisplayVersion} (one click)");
+                    status.Text = DescribeUpdate(release);
                 }
-                status.Text = newer.Tag is not null
-                    ? L($"Versão disponível: {newer.Tag}", $"Available version: {newer.Tag}")
-                    : L("Nenhuma versão pública mais recente encontrada.", "No newer public version found.");
+                else
+                {
+                    status.Text = latest is not null
+                        ? L($"Você já está na versão mais recente publicada: Beta {InstalledDisplay} instalada, Beta {latest.DisplayVersion} é a última no GitHub. Nada pra atualizar — não precisa abrir página nenhuma.",
+                            $"You are already on the latest published version: Beta {InstalledDisplay} installed, Beta {latest.DisplayVersion} is the latest on GitHub. Nothing to update — no page to open.")
+                        : L($"Beta {InstalledDisplay} instalada. Nenhuma versão pública encontrada no GitHub ainda.",
+                            $"Beta {InstalledDisplay} installed. No public version found on GitHub yet.");
+                }
             }
-            catch (Exception error) when (error is System.Net.Http.HttpRequestException or OperationCanceledException or System.Text.Json.JsonException or InvalidOperationException or KeyNotFoundException)
+            catch (Exception error) when (error is System.Net.Http.HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
             {
                 status.Text = L("Não foi possível consultar o GitHub. Tente novamente com acesso à internet.",
                     "Could not check GitHub. Try again with an internet connection.");
@@ -246,12 +229,5 @@ public partial class MainWindow
         };
         window.Closed += (_, _) => cancellation.Cancel();
         window.ShowDialog();
-    }
-
-    private static bool IsNewerRelease(string tag, Version release, Version installed)
-    {
-        var current = new Version(installed.Major, installed.Minor, installed.Build);
-        return release > current || release == current &&
-            (!tag.Contains("-beta", StringComparison.Ordinal) || tag.StartsWith($"v{current}-beta.", StringComparison.Ordinal));
     }
 }

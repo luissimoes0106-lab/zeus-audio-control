@@ -9,7 +9,8 @@ public sealed class LevelRing : FrameworkElement
         nameof(Value), typeof(double), typeof(LevelRing),
         new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
     private static readonly Pen Track = MakePen(Color.FromRgb(57, 57, 70));
-    private static readonly Pen Fill = MakePen(Color.FromRgb(255, 71, 97));
+    // Preenchimento segue a cor do tema (recurso Accent), sem vermelho fixo.
+    private Pen Fill => MakePen(TryFindResource("Accent") is SolidColorBrush b ? b.Color : Color.FromRgb(237, 23, 60));
 
     public double Value { get => (double)GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
 

@@ -282,7 +282,8 @@ public partial class MainWindow
         var visual = new StackPanel();
         _smartStatus = new TextBlock { TextWrapping = TextWrapping.Wrap };
         _smartMeter = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        _smartInputLevel = new ProgressBar { Height = 5, Maximum = 100, Foreground = (Brush)FindResource("Accent") };
+        _smartInputLevel = new ProgressBar { Height = 5, Maximum = 100 };
+        _smartInputLevel.SetResourceReference(ProgressBar.ForegroundProperty, "Accent");
         _smartOutputLevel = new ProgressBar { Height = 5, Maximum = 100, Foreground = (Brush)FindResource("Signal") };
         _smartHistory = new SignalHistory { Height = 34, Foreground = (Brush)FindResource("Signal") };
         visual.Children.Add(_smartStatus);

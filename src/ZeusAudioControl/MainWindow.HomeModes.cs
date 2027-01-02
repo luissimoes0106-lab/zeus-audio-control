@@ -51,13 +51,16 @@ public partial class MainWindow
         foreach (var definition in HomeModes.All)
         {
             var content = new StackPanel();
-            content.Children.Add(new TextBlock
+            var icon = new TextBlock
             {
                 Text = HomeModeIcon(definition.Mode),
                 FontFamily = new FontFamily("Segoe MDL2 Assets"),
-                FontSize = 22,
-                Foreground = (Brush)FindResource("Accent")
-            });
+                FontSize = 22
+            };
+            // Referencia dinamica: capturar o brush na criacao congelava
+            // o vermelho inicial ao trocar de tema (0.13.4).
+            icon.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+            content.Children.Add(icon);
             content.Children.Add(new TextBlock
             {
                 Text = HomeModeName(definition.Mode),
@@ -133,12 +136,18 @@ public partial class MainWindow
         _homeClearButton.Style = (Style)FindResource("SecondaryButton");
         panel.Children.Add(actions);
 
-        OverviewPanel.Children.Insert(0, new Border
+        var modesCard = new Border
         {
             Style = (Style)FindResource("Card"),
-            Background = (Brush)FindResource("HeroSurface"),
             Child = panel
-        });
+        };
+        modesCard.SetResourceReference(Border.BackgroundProperty, "HeroSurface");
+        // Ordem do Luis (0.13.4): hero Bem-vindo/saida/mic, Tema/Cor,
+        // depois os modos — nao mais modos no topo empurrando o resto.
+        // Depois do banner de atualizacao: hero, Tema/Cor, assistente,
+        // update, modos. Assistente/update seguem visiveis no topo.
+        var insertAt = OverviewPanel.Children.IndexOf(UpdateBanner);
+        OverviewPanel.Children.Insert(insertAt < 0 ? 0 : insertAt + 1, modesCard);
         UpdateHomeModeStatus();
     }
 
@@ -209,10 +218,10 @@ public partial class MainWindow
             });
             var source = new TextBlock
             {
-                Foreground = (Brush)FindResource("Accent"),
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = 12
             };
+            source.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
             _jogarOptionSources[option] = source;
             content.Children.Add(source);
             var button = new Button

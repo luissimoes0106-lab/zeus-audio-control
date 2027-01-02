@@ -305,10 +305,15 @@ public partial class MainWindow
             throw new InvalidOperationException("The dashboard, page selection or mixer preview did not render.");
         if (HeadsetName.Text.Length == 0 || HeadsetBattery.Text.Length == 0)
             throw new InvalidOperationException("The headset card did not render on the dashboard.");
+        // Ordem 0.13.4: hero Bem-vindo/saida/mic, Tema/Cor, assistente,
+        // update, modos. Modos presentes, nao mais no topo.
         if (_homeModeButtons.Count != HomeModes.All.Length ||
             _jogarOptionButtons.Count != HomeModes.JogarOptions.Length || _homeStatus is null ||
-            OverviewPanel.Children[0] is not Border { Child: StackPanel })
-            throw new InvalidOperationException("The home modes screen did not render at the top of the dashboard.");
+            OverviewPanel.Children[0] is not Grid ||
+            OverviewPanel.Children[1] is not Border ||
+            OverviewPanel.Children.IndexOf(FirstRunGuide) < 2 ||
+            OverviewPanel.Children.IndexOf(UpdateBanner) < OverviewPanel.Children.IndexOf(FirstRunGuide))
+            throw new InvalidOperationException("The dashboard order (hero, theme, guide, update, modes) did not render.");
         NavCollapsed.IsChecked = true;
         ToggleNavigation_Click(NavCollapsed, new RoutedEventArgs());
         UpdateLayout();

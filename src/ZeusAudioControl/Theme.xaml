@@ -4,7 +4,10 @@
   <SolidColorBrush x:Key="Surface" Color="#29292F"/>
   <SolidColorBrush x:Key="Stroke" Color="#39393F"/>
   <SolidColorBrush x:Key="Accent" Color="#ED173C"/>
-  <SolidColorBrush x:Key="Primary" Color="#F8F5F7"/>
+  <SolidColorBrush x:Key="AccentDark" Color="#B92D40"/>
+  <SolidColorBrush x:Key="AccentSoft" Color="#3D2530"/>
+  <SolidColorBrush x:Key="AccentBorder" Color="#743341"/>
+  <SolidColorBrush x:Key="Primary" Color="#F5F5F5"/>
   <SolidColorBrush x:Key="Secondary" Color="#C9CDD4"/>
 
   <SolidColorBrush x:Key="AppBackground" Color="#09090B"/>
@@ -17,7 +20,7 @@
     <GradientStop Color="#1C1C20"/><GradientStop Color="#0E0E11" Offset=".43"/><GradientStop Color="#191115" Offset="1"/>
   </LinearGradientBrush>
   <LinearGradientBrush x:Key="HeroSurface" StartPoint="0,0" EndPoint="1,1">
-    <GradientStop Color="#32151C"/><GradientStop Color="#19181B" Offset=".37"/><GradientStop Color="#211116" Offset=".78"/><GradientStop Color="#4C101E" Offset="1"/>
+    <GradientStop Color="#32151C"/><GradientStop Color="#17080C" Offset=".37"/><GradientStop Color="#260A12" Offset=".78"/><GradientStop Color="#4C101E" Offset="1"/>
   </LinearGradientBrush>
   <LinearGradientBrush x:Key="ActiveSurface" StartPoint="0,0" EndPoint="1,1">
     <GradientStop Color="#9E1630"/><GradientStop Color="#431019" Offset=".63"/><GradientStop Color="#321018" Offset="1"/>
@@ -26,7 +29,7 @@
     <GradientStop Color="#83ED173C"/><GradientStop Color="#08ED173C" Offset="1"/>
   </LinearGradientBrush>
   <Style TargetType="Button">
-    <Setter Property="Background" Value="{StaticResource ActiveSurface}"/>
+    <Setter Property="Background" Value="{DynamicResource ActiveSurface}"/>
     <Setter Property="Foreground" Value="{StaticResource Primary}"/>
     <Setter Property="BorderBrush" Value="{StaticResource Stroke}"/>
     <Setter Property="Padding" Value="11,7"/>
@@ -42,7 +45,7 @@
             </ContentPresenter>
           </Border>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource Secondary}"/></Trigger>
             <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Opacity" Value=".72"/></Trigger>
             <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value=".40"/></Trigger>
@@ -95,7 +98,7 @@
   </Style>
   <Style x:Key="DeviceGlyph" TargetType="TextBlock">
     <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/><Setter Property="FontSize" Value="36"/>
-    <Setter Property="Foreground" Value="{StaticResource Accent}"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="0,0,14,0"/>
+    <Setter Property="Foreground" Value="{DynamicResource Accent}"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="0,0,14,0"/>
   </Style>
   <Style x:Key="Card" TargetType="Border">
     <Setter Property="Background" Value="{StaticResource CardSurface}"/>
@@ -110,7 +113,7 @@
     <Setter Property="BorderBrush" Value="{StaticResource Stroke}"/>
     <Setter Property="Foreground" Value="{StaticResource Primary}"/>
     <Setter Property="CaretBrush" Value="{StaticResource Primary}"/>
-    <Setter Property="SelectionBrush" Value="#B92D40"/>
+    <Setter Property="SelectionBrush" Value="{DynamicResource AccentDark}"/>
     <Setter Property="Padding" Value="9,7"/>
     <Setter Property="Template">
       <Setter.Value>
@@ -120,7 +123,7 @@
             <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"/>
           </Border>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
@@ -144,9 +147,9 @@
             </DockPanel>
           </Border>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Square" Property="Background" Value="#B92D40"/><Setter TargetName="Mark" Property="Visibility" Value="Visible"/></Trigger>
-            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Square" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Square" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
+            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Square" Property="Background" Value="{DynamicResource AccentDark}"/><Setter TargetName="Mark" Property="Visibility" Value="Visible"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Square" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Square" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".4"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -163,8 +166,8 @@
             <ContentPresenter/>
           </Border>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="#3D2530"/></Trigger>
-            <Trigger Property="IsSelected" Value="True"><Setter TargetName="Item" Property="Background" Value="#4D2635"/></Trigger>
+            <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource AccentSoft}"/></Trigger>
+            <Trigger Property="IsSelected" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource AccentSoft}"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
@@ -185,8 +188,8 @@
                           HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0"/>
                   </Border>
                   <ControlTemplate.Triggers>
-                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shell" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
-                    <Trigger Property="IsChecked" Value="True"><Setter TargetName="Shell" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shell" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+                    <Trigger Property="IsChecked" Value="True"><Setter TargetName="Shell" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
                   </ControlTemplate.Triggers>
                 </ControlTemplate>
               </ToggleButton.Template>
@@ -215,9 +218,9 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Thumb">
-          <Ellipse x:Name="Knob" Fill="{StaticResource Accent}" Stroke="#FFD2DA" StrokeThickness="1"/>
+          <Ellipse x:Name="Knob" Fill="{DynamicResource Accent}" Stroke="White" StrokeThickness="1"/>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Knob" Property="Fill" Value="#FF6775"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Knob" Property="Fill" Value="{DynamicResource Accent}"/></Trigger>
             <Trigger Property="IsDragging" Value="True"><Setter TargetName="Knob" Property="Fill" Value="White"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -234,7 +237,7 @@
   <ControlTemplate x:Key="HorizontalSlider" TargetType="Slider">
     <Grid Background="Transparent">
       <Track x:Name="PART_Track" Height="14" VerticalAlignment="Center">
-        <Track.DecreaseRepeatButton><RepeatButton Height="4" VerticalAlignment="Center" Style="{StaticResource SliderSegment}" Background="{StaticResource Accent}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton>
+        <Track.DecreaseRepeatButton><RepeatButton Height="4" VerticalAlignment="Center" Style="{StaticResource SliderSegment}" Background="{DynamicResource Accent}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton>
         <Track.Thumb><Thumb Style="{StaticResource SliderThumb}"/></Track.Thumb>
         <Track.IncreaseRepeatButton><RepeatButton Height="4" VerticalAlignment="Center" Style="{StaticResource SliderSegment}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton>
       </Track>
@@ -243,7 +246,7 @@
   <ControlTemplate x:Key="VerticalSlider" TargetType="Slider">
     <Grid Background="Transparent">
       <Track x:Name="PART_Track" Orientation="Vertical" IsDirectionReversed="False" Width="14" HorizontalAlignment="Center">
-        <Track.DecreaseRepeatButton><RepeatButton Width="4" HorizontalAlignment="Center" Style="{StaticResource SliderSegment}" Background="{StaticResource Accent}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton>
+        <Track.DecreaseRepeatButton><RepeatButton Width="4" HorizontalAlignment="Center" Style="{StaticResource SliderSegment}" Background="{DynamicResource Accent}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton>
         <Track.Thumb><Thumb Style="{StaticResource SliderThumb}"/></Track.Thumb>
         <Track.IncreaseRepeatButton><RepeatButton Width="4" HorizontalAlignment="Center" Style="{StaticResource SliderSegment}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton>
       </Track>
@@ -270,7 +273,7 @@
             <Track x:Name="PART_Track" Orientation="{TemplateBinding Orientation}" IsDirectionReversed="True">
               <Track.Thumb>
                 <Thumb>
-                  <Thumb.Template><ControlTemplate TargetType="Thumb"><Border CornerRadius="4" Margin="1" Background="#64606F"/></ControlTemplate></Thumb.Template>
+                  <Thumb.Template><ControlTemplate TargetType="Thumb"><Border CornerRadius="4" Margin="1" Background="#5A5A60"/></ControlTemplate></Thumb.Template>
                 </Thumb>
               </Track.Thumb>
             </Track>

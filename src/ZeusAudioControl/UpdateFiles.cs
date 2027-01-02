@@ -6,7 +6,7 @@ namespace ZeusAudioControl;
 internal static class UpdateFiles
 {
     public const long MaximumPackage = 256L * 1024 * 1024;
-    public static readonly string[] Settings = ["devices.json", "studio.json", "eq.json", "aliases.json", "preferences.json", "intelligence.json", "session.json"];
+    public static readonly string[] Settings = ["devices.json", "studio.json", "eq.json", "aliases.json", "preferences.json", "intelligence.json", "session.json", "theme.txt", "update-check.txt"];
 
     public static string HashFor(string manifest, string name)
     {
@@ -17,7 +17,7 @@ internal static class UpdateFiles
         return matching[0][0];
     }
 
-    public static async Task<string> CopyVerified(Stream stream, string file, string hash, long maximum, CancellationToken token)
+    public static async Task<string> CopyVerified(Stream stream, string file, string hash, long maximum, CancellationToken token, Action<long>? progress = null)
     {
         var temporary = file + "." + Guid.NewGuid().ToString("N") + ".partial";
         try
@@ -34,6 +34,7 @@ internal static class UpdateFiles
                     if (total > maximum) throw new InvalidDataException("Package exceeds the size limit.");
                     digest.AppendData(buffer, 0, count);
                     await destination.WriteAsync(buffer.AsMemory(0, count), token);
+                    progress?.Invoke(total);
                 }
             }
             if (!string.Equals(Convert.ToHexString(digest.GetHashAndReset()), hash, StringComparison.OrdinalIgnoreCase))

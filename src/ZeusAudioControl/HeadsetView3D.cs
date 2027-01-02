@@ -20,6 +20,8 @@ public sealed class HeadsetView3D : Grid
     private readonly AxisAngleRotation3D _yaw = new(new Vector3D(0, 1, 0), -18);
     private readonly AxisAngleRotation3D _pitch = new(new Vector3D(1, 0, 0), -6);
     private (HeadsetForm Form, bool IsH510, Color Shell, Color Accent)? _appearance;
+    private HeadsetIdentity? _identity;
+    private Color? _themeAccent;
     private Point _last;
     private bool _dragging;
     private TimeSpan _lastFrame;
@@ -46,7 +48,7 @@ public sealed class HeadsetView3D : Grid
         lights.Children.Add(new AmbientLight(Color.FromRgb(72, 72, 80)));
         lights.Children.Add(new DirectionalLight(Color.FromRgb(238, 240, 252), new Vector3D(-.65, -1.1, -1)));
         lights.Children.Add(new DirectionalLight(Color.FromRgb(120, 140, 190), new Vector3D(.9, -.2, -.7)));
-        lights.Children.Add(new DirectionalLight(Color.FromRgb(190, 90, 110), new Vector3D(.2, -.35, 1)));
+        lights.Children.Add(new DirectionalLight(Color.FromRgb(150, 150, 160), new Vector3D(.2, -.35, 1)));
         lights.Children.Add(new PointLight(Color.FromRgb(255, 244, 230), new Point3D(-3.2, 3.4, 5.2))
         {
             Range = 22,
@@ -106,6 +108,25 @@ public sealed class HeadsetView3D : Grid
 
     internal void ShowModel(HeadsetIdentity? identity)
     {
+        // 3D e cosmetico: se geometria/material falhar, abre sem modelo
+        // em vez de derrubar o Dashboard.
+        try { ShowModelCore(identity); }
+        catch { _model.Content = null; _appearance = null; }
+    }
+
+    /// <summary>Detalhe do fone segue a segunda cor do tema (preto + cor),
+    /// sem anel vermelho fixo ao trocar pra roxo/amarelo/azul/verde.</summary>
+    internal void SetThemeAccent(Color accent)
+    {
+        if (_themeAccent == accent) return;
+        _themeAccent = accent;
+        _appearance = null;
+        if (_identity is not null) ShowModel(_identity);
+    }
+
+    private void ShowModelCore(HeadsetIdentity? identity)
+    {
+        _identity = identity;
         if (identity is null)
         {
             _model.Content = null;
@@ -113,7 +134,7 @@ public sealed class HeadsetView3D : Grid
             return;
         }
         var shell = (Color)ColorConverter.ConvertFromString(identity.ShellHex);
-        var accent = (Color)ColorConverter.ConvertFromString(identity.AccentHex);
+        var accent = _themeAccent ?? (Color)ColorConverter.ConvertFromString(identity.AccentHex);
         var appearance = (identity.Form, identity.IsH510, shell, accent);
         if (_appearance == appearance) return;
         var group = new Model3DGroup();

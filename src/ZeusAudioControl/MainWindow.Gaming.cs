@@ -43,7 +43,9 @@ public partial class MainWindow
         var remove = new Button { Content = L("Remover associação", "Remove association") };
         var communication = new Button { Content = L("Identificar aplicativo de comunicação", "Identify a communications app") };
         var preferences = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        panel.Children.Add(new Border { Style = (Style)FindResource("Card"), Background = (System.Windows.Media.Brush)FindResource("HeroSurface"), Child = summary });
+        var heroCard = new Border { Style = (Style)FindResource("Card"), Child = summary };
+        heroCard.SetResourceReference(Border.BackgroundProperty, "HeroSurface");
+        panel.Children.Add(heroCard);
         var presetCards = new WrapPanel();
         foreach (var definition in new[] { ("Gaming FPS", 0), (L("Gaming Imersivo", "Gaming Immersive"), 1), (L("Personalizado", "Custom"), 2) })
         {

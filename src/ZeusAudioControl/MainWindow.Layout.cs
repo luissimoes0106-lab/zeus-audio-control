@@ -60,6 +60,14 @@ public partial class MainWindow
             }
         }
 
+        // Regressao 0.13.2: trocar de tema repetidas vezes nao pode
+        // crashar (brush congelado pelo WPF apos o primeiro uso).
+        foreach (var theme in ThemeAccent.All) { ApplyTheme(theme, save: false); UpdateLayout(); }
+        foreach (var theme in ThemeAccent.All) { ApplyTheme(theme, save: false); UpdateLayout(); }
+        ApplyTheme(ThemeAccent.Default, save: false);
+        // 3D: mostrar/limpar modelo repetidas vezes sem derrubar.
+        HeadsetView.ShowModel(null);
+        UpdateHeadsetCard();
         VerifyPremiumShell();
         Navigate("Áudio");
         UpdateLayout();
