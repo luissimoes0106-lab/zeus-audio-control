@@ -8,7 +8,7 @@ Unicode true
 !define APP_DIR "../dist/portable"
 !endif
 !ifndef APP_VERSION
-!define APP_VERSION "0.15.0"
+!define APP_VERSION "0.16.0"
 !endif
 !ifndef OUTPUT
 !define OUTPUT "../dist/ZEUS-Audio-Control-Beta-${APP_VERSION}-Setup-x64.exe"
@@ -82,7 +82,7 @@ Section "ZEUS Audio Control" SecZeus
   WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
-  ; 0.15.0: iniciar com o Windows desde a instalacao/atualizacao (antes so
+  ; 0.16.0: iniciar com o Windows desde a instalacao/atualizacao (antes so
   ; pelo checkbox manual; Luis reiniciou e o ZEUS nao abriu). Se a pessoa
   ; desmarcar no app, a preferencia salva remove a chave na proxima abertura.
   WriteRegStr HKCU "${RUN_KEY}" "ZeusAudioControlBeta07" '"$INSTDIR\ZeusAudioControl.exe"' 
