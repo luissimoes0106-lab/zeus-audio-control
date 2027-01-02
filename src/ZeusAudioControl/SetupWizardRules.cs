@@ -7,7 +7,7 @@ namespace ZeusAudioControl;
 /// </summary>
 internal static class SetupWizardRules
 {
-    public const int StepCount = 5;
+    public const int StepCount = 6;
 
     // Estado salvo em setup-wizard.json (ao lado dos outros ajustes).
     // Quem já usa o ZEUS nunca vê o assistente sozinho: ele só abre

@@ -54,6 +54,9 @@
 <Button Style="{StaticResource Nav}" Click="AudioDoctor_Click" Tag="" ToolTip="Audio Doctor" Uid="Audio Doctor" AutomationProperties.Name="Audio Doctor">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9D9;"/><TextBlock Style="{StaticResource NavLabel}" Text="Audio Doctor"/></StackPanel>
 </Button>
+<Button Style="{StaticResource Nav}" Click="Account_Click" Tag="" ToolTip="Conta ZEUS" Uid="Conta" AutomationProperties.Name="Conta ZEUS">
+  <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE77B;"/><TextBlock Style="{StaticResource NavLabel}" Text="Conta"/></StackPanel>
+</Button>
 <Button Style="{StaticResource Nav}" Click="Settings_Click" Tag="Configurações" ToolTip="Configurações" Uid="Configurações" AutomationProperties.Name="Configurações">
   <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE713;"/><TextBlock Style="{StaticResource NavLabel}" Text="Configurações"/></StackPanel>
 </Button>

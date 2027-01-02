@@ -30,20 +30,23 @@ internal static class FirstRunSeed
     public static readonly double[] ReferenceEq =
         [-5, -4, -3, -2, 0, 2, 4, 4, 2, 0, 0, 0, 0, 0];
 
-    // Smart Voice neutro de primeira abertura: ganho moderado (não é o
-    // ajuste de voz baixa de ninguém), gate em -48, compressor -24 dBFS
-    // 3:1 e presença +4. Quem fala baixo sobe o ganho em Smart Voice.
+    // Duas configurações prontas da primeira instalação (0.14), baseadas
+    // nos perfis reais validados pelo Luis, sem nenhum dado de dispositivo:
+    // 1) "Voz destacada" = Call/Meet: ganho alto pra voz baixa, presença
+    //    +6, IA leve (33%) pra não robotizar, gate aberto (-52).
+    // 2) "Competitivo" = Jogar/CS: ganho alto, IA forte (70%) e supressão
+    //    80% pro barulho do jogo, gate -43, compressor -17 dBFS 3:1.
     public static readonly StudioProfile ReferenceVoice = new(
-        Gain: 10, Enabled: true, HighPass: true, Gate: true, Threshold: -48,
-        Compressor: true, Presence: 4, Noise: 30, Attack: 4,
-        Hold: 80, Release: 160, CompressorThreshold: -24, Ratio: 3,
-        Shield: true, AutomaticGain: true, Limiter: 0.35);
+        Gain: 24, Enabled: true, HighPass: true, Gate: true, Threshold: -52,
+        Compressor: true, Presence: 6, Noise: 29, Attack: 4,
+        Hold: 65, Release: 155, CompressorThreshold: -20, Ratio: 4,
+        Shield: true, AutomaticGain: true, Limiter: 0.35, AiNoise: 33);
 
     public static readonly StudioProfile CompetitiveVoice = new(
-        Gain: 0, Enabled: true, HighPass: true, Gate: true, Threshold: -43,
-        Compressor: true, Presence: 3, Noise: 18, Attack: 4,
+        Gain: 24, Enabled: true, HighPass: true, Gate: true, Threshold: -43,
+        Compressor: true, Presence: 3, Noise: 80, Attack: 4,
         Hold: 80, Release: 160, CompressorThreshold: -17, Ratio: 3,
-        Shield: true, AutomaticGain: true, Limiter: 0.35);
+        Shield: true, AutomaticGain: true, Limiter: 0.35, AiNoise: 70);
 
     /// <summary>
     /// Cria o seed se o usuário for novo. Retorna true quando semeou;
