@@ -1,5 +1,29 @@
 # Changelog
 
+## Beta 0.13.5
+
+- Atualizar em 1 clique de verdade: banner e tela Atualizações mostram "Beta atual → Beta nova" e o resumo do que muda (notas da release), botão principal baixa com progresso em %, verifica SHA-256, faz backup, instala silencioso e reabre. GitHub Releases virou link opcional, não o caminho.
+- Se a versão foi anunciada mas o instalador ainda não foi publicado, o ZEUS diz isso claramente e mantém o botão desligado, em vez de mandar pra página. Sem atualização, diz qual é a instalada e qual é a última publicada.
+
+## Beta 0.13.4
+
+- Tema preto + segunda cor, sem mescla: trocar pra roxo/amarelo/azul/verde troca TODO o vermelho pela cor escolhida — gradientes derivados só da cor do tema com preto (o meio dos gradientes continuava vermelho), textos/ícones de destaque acompanham a troca, medidor e detalhe do fone 3D seguem a cor do tema.
+- Dashboard reordenado: "Bem-vindo ao ZEUS" com saída/microfone e a seção Tema/Cor sobem pro topo, antes dos modos "O que tu vai fazer agora?". Assistente guiado e aviso de atualização seguem visíveis.
+
+## Beta 0.13.3
+
+- Correção do crash ao trocar de tema: brushes do tema nunca mais são mutados depois de usados (o WPF congela brushes em estilos e a segunda aplicação lançava exceção). Cada troca cria brushes novos. Tema e fone 3D viraram cosméticos protegidos: se falharem, o ZEUS abre sem eles em vez de fechar.
+
+## Beta 0.13.2
+
+- Correção de abertura: logos/ícone regenerados em PNG RGBA (a 0.13.1 fechava na abertura porque o decodificador de imagem do Windows rejeitava o PNG sem alfa dentro do ícone) e imagem de marca carregada em código com proteção — se uma imagem falhar, o ZEUS abre sem ela em vez de fechar.
+
+## Beta 0.13
+
+- Tema/cores: seletor no Dashboard com 5 logos novas (vermelho padrão, roxo, amarelo, azul, verde); logo e cor de destaque mudam juntos, fundo preto escuro mantido, escolha salva. Ícone novo do app/área de trabalho.
+
+- Atualização automática: ao abrir, o ZEUS procura versão nova nas releases públicas e mostra banner no Dashboard; um clique baixa, verifica SHA-256, faz backup, instala silencioso sem tocar no VB-CABLE e reabre atualizado. Liga/desliga em Atualizações. Release precisa publicar Setup-x64.exe + SHA256SUMS.txt (ver docs/ATUALIZACAO-AUTOMATICA.md).
+
 ## Beta 0.12 — 2026-12-31
 
 - Fone 3D refinado: modelo mais parecido com o H510-PRO real (conchas grandes e quase redondas, almofada do arco vermelha por dentro, microfone boom longo até o centro) e enquadramento com respiro no cartão, sem cortar o topo do arco.

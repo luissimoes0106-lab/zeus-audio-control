@@ -1,4 +1,4 @@
-# ZEUS Audio Control Beta 0.12
+# ZEUS Audio Control Beta 0.13
 
 Aplicativo offline, gratuito e de código aberto para controlar e processar áudio no Windows. A Beta 0.7 inclui um painel de dispositivos, equalizador de dez bandas, controles de voz, rotas WASAPI e diagnóstico de latência. Licença MIT.
 
@@ -14,7 +14,7 @@ A bateria aparece quando o Windows a expõe: fones Bluetooth clássicos (ex.: JB
 
 ## Primeira abertura
 
-Quem instala pela primeira vez já abre com perfis neutros prontos (**Voz destacada**, favorito, e **Competitivo**), voz padrão moderada, sugestão de EQ a partir do fone detectado e a rota de microfone (fone → ZEUS → **CABLE Input**) pré-selecionada — é só confirmar os endpoints uma vez. Sem seleção salva, o ZEUS usa o dispositivo principal do Windows. Quem já usa o ZEUS não é alterado: nenhum perfil ou ajuste existente é sobrescrito. Na primeira abertura, um assistente guiado em 5 passos monta tudo sozinho (fone/microfone detectados, VB-CABLE, rota iniciada com confirmação, teste de microfone e resumo); dá para pular e refazer em Configurações. Detalhes em [docs/SETUP-GUIADO.md](docs/SETUP-GUIADO.md).
+Quem instala pela primeira vez já abre com perfis neutros prontos (**Voz destacada**, favorito, e **Competitivo**), voz padrão moderada, sugestão de EQ a partir do fone detectado e a rota de microfone (fone → ZEUS → **CABLE Input**) pré-selecionada — é só confirmar os endpoints uma vez. Sem seleção salva, o ZEUS usa o dispositivo principal do Windows. Quem já usa o ZEUS não é alterado: nenhum perfil ou ajuste existente é sobrescrito. Na primeira abertura, um assistente guiado em 5 passos monta tudo sozinho (fone/microfone detectados, VB-CABLE, rota iniciada com confirmação, teste de microfone e resumo); dá para pular e refazer em Configurações. Detalhes em [docs/SETUP-GUIADO.md](docs/SETUP-GUIADO.md). Tema/cores e atualização automática: seletor de tema no Dashboard e verificação de versão nova ao abrir.
 
 O instalador inclui o componente **VB-CABLE (VB-Audio)**: baixa o pacote padrão oficial de https://vb-audio.com/Cable/, confere o SHA-256 e abre o setup oficial da VB-Audio. O VB-CABLE é **donationware** da VB-Audio (www.vb-cable.com) — doações bem-vindas; o ZEUS não embute nem modifica o driver, e as variantes A+B/C+D não são instaladas. Se já estiver instalado, nada é baixado; se falhar, o ZEUS instala normalmente e avisa. Pode ser preciso reiniciar o Windows após a primeira instalação do driver.
 
