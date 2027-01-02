@@ -1,5 +1,10 @@
 # Changelog
 
+## Beta 0.14.1
+
+- Conta ZEUS é uma só: criou na página, entra no app com o mesmo e-mail/senha (e vice-versa). Menu Conta mostra nome em destaque + e-mail + papel (admin/usuário), nome salvo junto da sessão e atualizado do servidor ao abrir. Na página, logado mostra "Olá, nome".
+- E-mail de boas-vindas ao criar conta (Brevo, gratuito sem domínio próprio) quando a chave estiver configurada no Worker; se o e-mail falhar, o cadastro segue normal.
+
 ## Beta 0.14
 
 - Conta ZEUS: criar conta, entrar e manter logado no PC (sessão salva com DPAPI, 30 dias, sair quando quiser), igual app de academia. Luis é o admin (primário) e cria convites; Arthur e demais entram como usuários comuns definindo a própria senha. Backend mínimo na Cloudflare (Worker zeus-accounts + D1 isolado, PBKDF2, rate limit, sessão revogável). Conta nunca bloqueia o uso offline.
