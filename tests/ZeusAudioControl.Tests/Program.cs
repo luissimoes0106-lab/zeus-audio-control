@@ -877,6 +877,15 @@ var tests = new (string, Action)[]
         Check(SetupWizardRules.SummaryPt(null, null, routeRunning: false)
             .Contains("não iniciada"));
     }),
+    ("Mouse FPS math: eDPI, cm360, converters, Windows state", () =>
+    {
+        Check(MouseRules.Edpi(800, 1.0) == 800);
+        Check(Math.Abs(MouseRules.Cm360(800, 1.0) - 51.95) < 0.1);
+        Check(Math.Abs(MouseRules.Cs2ToValorant(3.18) - 1.0) < 0.001);
+        Check(MouseRules.PointerOneToOne(10) && !MouseRules.PointerOneToOne(12));
+        Check(MouseRules.AccelerationOn("1") && !MouseRules.AccelerationOn("0"));
+        Check(MouseRules.DoubleClickSuspect(40) && !MouseRules.DoubleClickSuspect(180));
+    }),
 };
 var failures = 0;
 foreach (var (name, test) in tests)
